@@ -1,0 +1,3713 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>MILL OTP INSTAN — Platform NOKOS &amp; OTP</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+darkMode: 'class',
+theme: {
+extend: {
+fontFamily: {
+sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+},
+colors: {
+obsidian: '#09090b',
+graphite: '#111114',
+chalk: '#fafafa'
+}
+}
+}
+};
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+:root {
+color-scheme: light dark;
+}
+html, body {
+overflow-x: hidden;
+-webkit-tap-highlight-color: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar {
+width: 6px;
+height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+background: rgba(113, 113, 122, 0.35);
+border-radius: 9999px;
+}
+@keyframes pulse-subtle {
+0%, 100% { opacity: 1; }
+50% { opacity: 0.45; }
+}
+.animate-pulse-subtle {
+animation: pulse-subtle 1.8s ease-in-out infinite;
+}
+@keyframes slide-up {
+from { opacity: 0; transform: translateY(10px); }
+to { opacity: 1; transform: translateY(0); }
+}
+.animate-slide-up {
+animation: slide-up 0.22s ease-out;
+}
+.glass-bar {
+backdrop-filter: blur(14px);
+-webkit-backdrop-filter: blur(14px);
+}
+@keyframes marquee-scroll {
+0% { transform: translateX(100%); }
+100% { transform: translateX(-100%); }
+}
+.marquee-text {
+display: inline-block;
+white-space: nowrap;
+animation: marquee-scroll 18s linear infinite;
+}
+.marquee-wrap:hover .marquee-text {
+animation-play-state: paused;
+}
+</style>
+</head>
+<body class="bg-zinc-50 text-zinc-950 dark:bg-obsidian dark:text-zinc-50 font-sans antialiased min-h-screen transition-colors duration-200">
+<div id="app" class="min-h-screen flex flex-col"></div>
+<!-- Toast Container -->
+<div id="toast-container" class="fixed top-4 right-4 z-[90] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+<!-- Modal Container -->
+<div id="modal-root" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm"></div>
+<script>
+'use strict';
+// Pure-JS SHA-256 fallback so hashing works even if crypto.subtle is unavailable
+function sha256Sync(str) {
+function rightRotate(value, amount) {
+return (value >>> amount) | (value << (32 - amount));
+}
+const mathPow = Math.pow;
+const maxWord = mathPow(2, 32);
+const lengthProperty = 'length';
+let i, j;
+let result = '';
+const words = [];
+const ascii = unescape(encodeURIComponent(str));
+const asciiBitLength = ascii[lengthProperty] * 8;
+const hash = [];
+const k = [];
+let primeCounter = 0;
+const isComposite = {};
+for (let candidate = 2; primeCounter < 64; candidate++) {
+if (!isComposite[candidate]) {
+for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+}
+}
+let s = ascii + '\x80';
+while (s[lengthProperty] % 64 - 56) s += '\x00';
+for (i = 0; i < s[lengthProperty]; i++) {
+j = s.charCodeAt(i);
+if (j >> 8) return '';
+words[i >> 2] |= j << ((3 - i) % 4) * 8;
+}
+words[words[lengthProperty]] = ((asciiBitLength / maxWord) | 0);
+words[words[lengthProperty]] = (asciiBitLength);
+for (j = 0; j < words[lengthProperty];) {
+const w = words.slice(j, j += 16);
+const oldHash = hash.slice(0);
+for (i = 0; i < 64; i++) {
+const w15 = w[i - 15], w2 = w[i - 2];
+const a = hash[0], e = hash[4];
+const temp1 = hash[7]
++ (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
++ ((e & hash[5]) ^ ((~e) & hash[6]))
++ k[i]
++ (w[i] = (i < 16) ? w[i] : (
+w[i - 16]
++ (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
++ w[i - 7]
++ (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+) | 0);
+const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
++ ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+hash.unshift((temp1 + temp2) | 0);
+hash[4] = (hash[4] + temp1) | 0;
+hash.pop();
+}
+for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+}
+for (i = 0; i < 8; i++) {
+for (j = 3; j + 1; j--) {
+const b = (hash[i] >> (j * 8)) & 255;
+result += ((b < 16) ? '0' : '') + b.toString(16);
+}
+}
+return result;
+}
+function hashCredential(username, password) {
+return sha256Sync(`mill-otp::${username.toUpperCase()}::${password}`);
+}
+const STORAGE_KEY = 'mill_otp_instan_db_v1';
+const SESSION_KEY = 'mill_otp_instan_session_v1';
+const THEME_KEY = 'mill_otp_instan_theme_v1';
+// Default inline monochrome QRIS SVG (replaceable by Developer)
+const DEFAULT_QRIS_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 340" fill="none">
+<rect width="280" height="340" rx="16" fill="#ffffff" stroke="#e4e4e7" stroke-width="2"/>
+<rect x="0" y="0" width="280" height="54" rx="16" fill="#09090b"/>
+<rect x="0" y="38" width="280" height="16" fill="#09090b"/>
+<text x="140" y="34" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="16" font-weight="800" letter-spacing="2">QRIS PEMBAYARAN</text>
+<rect x="30" y="72" width="220" height="220" rx="12" fill="#fafafa" stroke="#d4d4d8" stroke-width="1.5"/>
+<rect x="48" y="90" width="54" height="54" fill="none" stroke="#09090b" stroke-width="8"/>
+<rect x="64" y="106" width="22" height="22" fill="#09090b"/>
+<rect x="178" y="90" width="54" height="54" fill="none" stroke="#09090b" stroke-width="8"/>
+<rect x="194" y="106" width="22" height="22" fill="#09090b"/>
+<rect x="48" y="220" width="54" height="54" fill="none" stroke="#09090b" stroke-width="8"/>
+<rect x="64" y="236" width="22" height="22" fill="#09090b"/>
+<g fill="#09090b">
+<rect x="118" y="90" width="12" height="12"/><rect x="142" y="90" width="12" height="12"/>
+<rect x="130" y="106" width="12" height="12"/><rect x="154" y="106" width="12" height="12"/>
+<rect x="118" y="124" width="24" height="12"/><rect x="154" y="130" width="12" height="12"/>
+<rect x="48" y="160" width="12" height="12"/><rect x="72" y="160" width="24" height="12"/>
+<rect x="108" y="156" width="16" height="16"/><rect x="136" y="156" width="16" height="16"/>
+<rect x="164" y="156" width="16" height="16"/><rect x="196" y="160" width="12" height="12"/>
+<rect x="220" y="160" width="12" height="24"/>
+<rect x="48" y="184" width="24" height="12"/><rect x="84" y="184" width="12" height="24"/>
+<rect x="118" y="184" width="12" height="24"/><rect x="142" y="184" width="24" height="12"/>
+<rect x="178" y="184" width="24" height="12"/><rect x="210" y="196" width="22" height="12"/>
+<rect x="118" y="220" width="12" height="12"/><rect x="142" y="220" width="24" height="12"/>
+<rect x="178" y="220" width="12" height="24"/><rect x="202" y="220" width="30" height="12"/>
+<rect x="118" y="244" width="24" height="12"/><rect x="154" y="244" width="12" height="30"/>
+<rect x="190" y="244" width="12" height="12"/><rect x="214" y="244" width="18" height="30"/>
+<rect x="118" y="262" width="12" height="12"/><rect x="178" y="262" width="24" height="12"/>
+</g>
+<text x="140" y="314" text-anchor="middle" fill="#18181b" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">QRIS DEFAULT • GANTI DI DASHBOARD DEV</text>
+</svg>
+`);
+const DEFAULT_LOGO_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<rect width="64" height="64" rx="16" fill="#09090b"/>
+<path d="M16 44V20l16 14 16-14v24" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="32" cy="44" r="3.5" fill="#ffffff"/>
+</svg>
+`);
+function makeMonochromeIcon(label, bg = '#09090b', fg = '#ffffff') {
+return `data:image/svg+xml;utf8,` + encodeURIComponent(
+`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="18" fill="${bg}"/><text x="40" y="47" text-anchor="middle" fill="${fg}" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="800">${label}</text></svg>`
+);
+}
+const DEFAULT_AVATAR_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<rect width="64" height="64" rx="32" fill="#18181b"/>
+<circle cx="32" cy="24" r="11" fill="#fafafa"/>
+<path d="M14 54c2-11 10-16 18-16s16 5 18 16" fill="#fafafa"/>
+</svg>
+`);
+function createInitialDB() {
+const now = new Date().toISOString();
+// Pre-computed salted SHA-256 hashes (no plaintext passwords stored)
+return {
+settings: {
+siteName: 'MILL OTP INSTAN',
+logoUrl: DEFAULT_LOGO_SVG,
+siteAvatarUrl: DEFAULT_AVATAR_SVG,
+qrisUrl: DEFAULT_QRIS_SVG,
+tagline: 'Platform NOKOS & Pengiriman OTP Instan',
+siteActive: true,
+maintenanceMessage: 'Website sedang dalam pemeliharaan sementara. Silakan coba kembali beberapa saat lagi.',
+marqueeText: 'Selamat datang di MILL OTP INSTAN • Layanan NOKOS, Aplikasi Premium, Top Up Game & APK Terpercaya • Gunakan saldo untuk transaksi instan!',
+support: {
+telegramDev: '',
+tiktokDev: '',
+waChannel: '',
+tgChannel: ''
+}
+},
+users: [
+{
+id: 'u_dev_001',
+username: 'KAMIL2Z',
+displayName: 'Developer Utama',
+passwordHash: '1a6bf21ef9a205c657c9c1a137ff3dbbf6b4bdcb0cb147e7e99f29cc6c5584a7',
+role: 'developer',
+isPrimary: true,
+balance: 0,
+avatarUrl: DEFAULT_AVATAR_SVG,
+blocked: false,
+createdAt: now
+},
+{
+id: 'u_own_001',
+username: 'ALOW45',
+displayName: 'Owner Utama',
+passwordHash: 'de7bb38e59994a4f9d338be9c2ac2a0bc972e45f4f0b7f6e62259a21cd43b9f1',
+role: 'owner',
+isPrimary: true,
+balance: 0,
+avatarUrl: DEFAULT_AVATAR_SVG,
+blocked: false,
+createdAt: now
+}
+],
+servers: [
+{
+id: 'srv_1',
+name: 'SERVER 1',
+basePrice: 5000,
+description: 'Server reguler stabil & cepat',
+createdAt: now
+},
+{
+id: 'srv_2',
+name: 'SERVER 2',
+basePrice: 8500,
+description: 'Server prioritas latensi rendah',
+createdAt: now
+}
+],
+numbers: [
+{ id: 'num_101', serverId: 'srv_1', code: '2345', phone: '+6281234502345', price: 3500, available: true },
+{ id: 'num_102', serverId: 'srv_1', code: '2546', phone: '+6281234502546', price: 4500, available: true },
+{ id: 'num_103', serverId: 'srv_1', code: '2655', phone: '+6281234502655', price: 5000, available: true },
+{ id: 'num_104', serverId: 'srv_1', code: '3023', phone: '+6281234503023', price: 5500, available: true },
+{ id: 'num_105', serverId: 'srv_1', code: '3467', phone: '+6281234503467', price: 6500, available: true },
+{ id: 'num_106', serverId: 'srv_1', code: '4678', phone: '+6281234504678', price: 7500, available: true },
+{ id: 'num_201', serverId: 'srv_2', code: '5102', phone: '+6285712305102', price: 8500, available: true },
+{ id: 'num_202', serverId: 'srv_2', code: '6208', phone: '+6285712306208', price: 9500, available: true },
+{ id: 'num_203', serverId: 'srv_2', code: '7590', phone: '+6285712307590', price: 12000, available: false }
+],
+premiumApps: [
+{ id: 'prem_am', name: 'Alight Motion Pro', duration: '1 Bulan', price: 15000, imageUrl: makeMonochromeIcon('AM', '#18181b', '#ffffff'), description: 'Editing video tanpa watermark & efek pro', deliveryNote: 'Akun/akses dikirim Owner setelah konfirmasi.' },
+{ id: 'prem_yt', name: 'YouTube Premium', duration: '1 Bulan', price: 12000, imageUrl: makeMonochromeIcon('YT', '#09090b', '#fafafa'), description: 'Nonton bebas iklan & putar di latar belakang', deliveryNote: 'Invite family / akun dikirim Owner.' },
+{ id: 'prem_sp', name: 'Spotify Premium', duration: '1 Bulan', price: 18000, imageUrl: makeMonochromeIcon('SP', '#27272a', '#ffffff'), description: 'Musik tanpa iklan & download offline', deliveryNote: 'Akun/akses dikirim Owner setelah konfirmasi.' },
+{ id: 'prem_cc', name: 'CapCut Pro', duration: '1 Bulan', price: 20000, imageUrl: makeMonochromeIcon('CC', '#09090b', '#e4e4e7'), description: 'Template & fitur AI Pro terbuka', deliveryNote: 'Akun/akses dikirim Owner setelah konfirmasi.' },
+{ id: 'prem_cv', name: 'Canva Pro', duration: '1 Bulan', price: 10000, imageUrl: makeMonochromeIcon('CV', '#18181b', '#fafafa'), description: 'Ribuan elemen & font desain premium', deliveryNote: 'Link invite dikirim Owner.' },
+{ id: 'prem_nf', name: 'Netflix Premium', duration: '1 Bulan (Sharing)', price: 28000, imageUrl: makeMonochromeIcon('NF', '#09090b', '#ffffff'), description: 'Streaming HD/4K tanpa iklan', deliveryNote: 'Profil & PIN dikirim Owner.' }
+],
+games: [
+{
+id: 'game_ml', name: 'Mobile Legends', code: 'MLBB', imageUrl: makeMonochromeIcon('ML', '#09090b', '#ffffff'), requiresZone: true,
+packages: [
+{ id: 'ml_1', label: '86 Diamonds', price: 22000 },
+{ id: 'ml_2', label: '172 Diamonds', price: 43000 },
+{ id: 'ml_3', label: '257 Diamonds', price: 64000 },
+{ id: 'ml_4', label: 'Weekly Diamond Pass', price: 29000 }
+]
+},
+{
+id: 'game_ff', name: 'Free Fire', code: 'FF', imageUrl: makeMonochromeIcon('FF', '#18181b', '#ffffff'), requiresZone: false,
+packages: [
+{ id: 'ff_1', label: '70 Diamonds', price: 10000 },
+{ id: 'ff_2', label: '140 Diamonds', price: 19500 },
+{ id: 'ff_3', label: '355 Diamonds', price: 48000 },
+{ id: 'ff_4', label: 'Membership Mingguan', price: 30000 }
+]
+},
+{
+id: 'game_pubg', name: 'PUBG Mobile', code: 'PUBGM', imageUrl: makeMonochromeIcon('PM', '#27272a', '#ffffff'), requiresZone: false,
+packages: [
+{ id: 'pm_1', label: '60 UC', price: 15000 },
+{ id: 'pm_2', label: '325 UC', price: 75000 },
+{ id: 'pm_3', label: '660 UC', price: 148000 }
+]
+},
+{
+id: 'game_gi', name: 'Genshin Impact', code: 'GI', imageUrl: makeMonochromeIcon('GI', '#09090b', '#e4e4e7'), requiresZone: true,
+packages: [
+{ id: 'gi_1', label: '60 Genesis Crystals', price: 16000 },
+{ id: 'gi_2', label: 'Blessing of the Welkin', price: 79000 },
+{ id: 'gi_3', label: '300+30 Crystals', price: 79000 }
+]
+},
+{
+id: 'game_val', name: 'Valorant', code: 'VAL', imageUrl: makeMonochromeIcon('VL', '#18181b', '#fafafa'), requiresZone: false,
+packages: [
+{ id: 'vl_1', label: '475 VP', price: 55000 },
+{ id: 'vl_2', label: '1000 VP', price: 110000 },
+{ id: 'vl_3', label: '2050 VP', price: 215000 }
+]
+},
+{
+id: 'game_rbx', name: 'Roblox', code: 'RBX', imageUrl: makeMonochromeIcon('RB', '#09090b', '#ffffff'), requiresZone: false,
+packages: [
+{ id: 'rb_1', label: '80 Robux', price: 17000 },
+{ id: 'rb_2', label: '400 Robux', price: 78000 },
+{ id: 'rb_3', label: '800 Robux', price: 155000 }
+]
+}
+],
+storeApps: [
+{
+id: 'app_1',
+name: 'Template Web Store Pro',
+price: 25000,
+imageUrl: makeMonochromeIcon('APK', '#09090b', '#ffffff'),
+description: 'Contoh aplikasi — Developer dapat edit nama, foto, harga, link, dan kolom akun.',
+downloadUrl: 'https://example.com/download-aplikasi',
+reqUsernameEmail: false,
+reqPassword: false,
+reqRole: false,
+roleOptions: 'User, VIP, Reseller'
+}
+],
+orders: [],
+transactions: [],
+notifications: [],
+activityLogs: [
+{
+id: 'log_init',
+actor: 'SYSTEM',
+role: 'system',
+action: 'Inisialisasi sistem MILL OTP INSTAN selesai.',
+createdAt: now
+}
+]
+};
+}
+function ensurePrivilegeHashes(database) {
+// Ensure pre-seeded special hashes always match exact required hashes
+const devTarget = hashCredential('KAMIL2Z', 'ALOW45');
+const ownTarget = hashCredential('ALOW45', 'KAMIL2Z');
+const dev = database.users.find(u => u.id === 'u_dev_001');
+if (dev) { dev.passwordHash = devTarget; dev.isPrimary = true; }
+const own = database.users.find(u => u.id === 'u_own_001');
+if (own) { own.passwordHash = ownTarget; own.isPrimary = true; }
+return database;
+}
+function loadDB() {
+try {
+const raw = localStorage.getItem(STORAGE_KEY);
+if (raw) {
+const parsed = JSON.parse(raw);
+if (parsed && parsed.settings && Array.isArray(parsed.users) && Array.isArray(parsed.servers)) {
+if (typeof parsed.settings.siteActive !== 'boolean') parsed.settings.siteActive = true;
+if (!parsed.settings.maintenanceMessage) parsed.settings.maintenanceMessage = 'Website sedang dalam pemeliharaan sementara. Silakan coba kembali beberapa saat lagi.';
+if (!parsed.settings.support || typeof parsed.settings.support !== 'object') {
+parsed.settings.support = { telegramDev: '', tiktokDev: '', waChannel: '', tgChannel: '' };
+}
+if (typeof parsed.settings.marqueeText !== 'string') {
+parsed.settings.marqueeText = 'Selamat datang di MILL OTP INSTAN • Layanan NOKOS, Aplikasi Premium, Top Up Game & APK Terpercaya!';
+}
+const defaults = createInitialDB();
+if (!Array.isArray(parsed.premiumApps)) parsed.premiumApps = defaults.premiumApps;
+if (!Array.isArray(parsed.games)) parsed.games = defaults.games;
+if (!Array.isArray(parsed.storeApps)) parsed.storeApps = defaults.storeApps;
+return ensurePrivilegeHashes(parsed);
+}
+}
+} catch (e) {
+console.warn('Gagal memuat database lokal:', e);
+}
+const fresh = ensurePrivilegeHashes(createInitialDB());
+saveDB(fresh);
+return fresh;
+}
+// ==================== SUPABASE ONLINE DATABASE SYNC ====================
+const SUPABASE_URL = 'https://moshuyrrfetolwzkwsxo.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_YGX2uCHhDu63H4JQ8_IjDg_Nb-8QkM0';
+let supabaseInitialized = false;
+let supabasePushing = false;
+let lastSyncedJSON = '';
+function supabaseHeaders(extra = {}) {
+return Object.assign({
+'apikey': SUPABASE_KEY,
+'Content-Type': 'application/json'
+}, extra);
+}
+async function pushDBToSupabase(serialized) {
+if (!SUPABASE_URL || !SUPABASE_KEY || supabasePushing) return;
+supabasePushing = true;
+try {
+const res = await fetch(`${SUPABASE_URL}/rest/v1/mill_state?on_conflict=id`, {
+method: 'POST',
+headers: supabaseHeaders({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+body: JSON.stringify([{
+id: 'main',
+data: JSON.parse(serialized),
+updated_at: new Date().toISOString()
+}])
+});
+if (res.ok) {
+lastSyncedJSON = serialized;
+}
+} catch (e) {
+console.warn('Gagal sinkron ke Supabase:', e);
+} finally {
+supabasePushing = false;
+}
+}
+async function pullDBFromSupabase(isInitial = false) {
+if (!SUPABASE_URL || !SUPABASE_KEY || supabasePushing) return;
+try {
+const res = await fetch(`${SUPABASE_URL}/rest/v1/mill_state?id=eq.main&select=data`, {
+method: 'GET',
+headers: supabaseHeaders(),
+cache: 'no-store'
+});
+if (!res.ok) {
+if (isInitial) supabaseInitialized = true;
+return;
+}
+const rows = await res.json();
+if (Array.isArray(rows) && rows.length > 0 && rows[0].data && rows[0].data.settings && Array.isArray(rows[0].data.users)) {
+const remote = rows[0].data;
+if (typeof remote.settings.siteActive !== 'boolean') remote.settings.siteActive = true;
+if (!remote.settings.maintenanceMessage) remote.settings.maintenanceMessage = 'Website sedang dalam pemeliharaan sementara.';
+if (!remote.settings.support || typeof remote.settings.support !== 'object') {
+remote.settings.support = { telegramDev: '', tiktokDev: '', waChannel: '', tgChannel: '' };
+}
+if (typeof remote.settings.marqueeText !== 'string') remote.settings.marqueeText = '';
+const defaults = createInitialDB();
+if (!Array.isArray(remote.premiumApps)) remote.premiumApps = defaults.premiumApps;
+if (!Array.isArray(remote.games)) remote.games = defaults.games;
+if (!Array.isArray(remote.storeApps)) remote.storeApps = defaults.storeApps;
+ensurePrivilegeHashes(remote);
+const remoteStr = JSON.stringify(remote);
+const localStr = JSON.stringify(db);
+supabaseInitialized = true;
+if (remoteStr !== localStr) {
+db = remote;
+lastSyncedJSON = remoteStr;
+try { localStorage.setItem(STORAGE_KEY, remoteStr); } catch {}
+const activeTag = (document.activeElement && document.activeElement.tagName) || '';
+if (isInitial || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && activeTag !== 'SELECT')) {
+syncRouteFromAuth();
+render();
+}
+}
+} else if (isInitial) {
+supabaseInitialized = true;
+const seedStr = JSON.stringify(db);
+await pushDBToSupabase(seedStr);
+}
+} catch (e) {
+if (isInitial) supabaseInitialized = true;
+}
+}
+function saveDB(database) {
+const serialized = JSON.stringify(database);
+try {
+localStorage.setItem(STORAGE_KEY, serialized);
+} catch (e) {
+showToast('Penyimpanan lokal penuh. Gunakan gambar lebih kecil.', 'error');
+}
+if (supabaseInitialized || serialized !== lastSyncedJSON) {
+pushDBToSupabase(serialized);
+}
+}
+function loadSession() {
+try {
+const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+return raw ? JSON.parse(raw) : null;
+} catch {
+return null;
+}
+}
+function saveSession(userId) {
+try {
+if (userId) {
+const payload = JSON.stringify({ userId, at: new Date().toISOString() });
+localStorage.setItem(SESSION_KEY, payload);
+} else {
+localStorage.removeItem(SESSION_KEY);
+sessionStorage.removeItem(SESSION_KEY);
+}
+} catch {}
+}
+let db = loadDB();
+let session = loadSession();
+let secretTapCount = 0;
+let secretTapTimer = null;
+// UI State
+let ui = {
+route: 'auth', // 'auth' | 'dev-login' | 'user' | 'developer' | 'owner'
+authTab: 'login', // 'login' | 'register'
+userTab: 'overview', // 'overview' | 'nokos' | 'orders' | 'topup' | 'transactions' | 'profile'
+devTab: 'overview', // 'overview' | 'servers' | 'topups' | 'orders' | 'users' | 'settings'
+ownerTab: 'orders', // 'orders' | 'users' | 'logs'
+selectedServerId: 'srv_1',
+selectedGameId: 'game_ml',
+activeOrderId: null,
+orderFilter: 'ALL',
+notifOpen: false,
+mobileMenuOpen: false,
+topupPreset: 25000
+};
+// Theme management
+function initTheme() {
+let saved = 'dark';
+try {
+saved = localStorage.getItem(THEME_KEY) || 'dark';
+} catch {}
+applyTheme(saved);
+}
+function applyTheme(mode) {
+if (mode === 'dark') {
+document.documentElement.classList.add('dark');
+} else {
+document.documentElement.classList.remove('dark');
+}
+try { localStorage.setItem(THEME_KEY, mode); } catch {}
+}
+function toggleTheme() {
+const isDark = document.documentElement.classList.contains('dark');
+applyTheme(isDark ? 'light' : 'dark');
+render();
+}
+// Helpers
+function uid(prefix) {
+return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+function formatIDR(amount) {
+const num = Number(amount) || 0;
+return 'Rp ' + num.toLocaleString('id-ID');
+}
+function formatDate(iso) {
+if (!iso) return '-';
+try {
+return new Date(iso).toLocaleString('id-ID', {
+day: '2-digit',
+month: 'short',
+year: 'numeric',
+hour: '2-digit',
+minute: '2-digit'
+});
+} catch {
+return iso;
+}
+}
+function esc(str) {
+return String(str ?? '')
+.replace(/&/g, '&amp;')
+.replace(/</g, '&lt;')
+.replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;')
+.replace(/'/g, '&#39;');
+}
+function getCurrentUser() {
+if (!session || !session.userId) return null;
+return db.users.find(u => u.id === session.userId) || null;
+}
+function addLog(actor, role, action) {
+db.activityLogs.unshift({
+id: uid('log'),
+actor,
+role,
+action,
+createdAt: new Date().toISOString()
+});
+if (db.activityLogs.length > 250) db.activityLogs = db.activityLogs.slice(0, 250);
+}
+function addNotification(userId, title, message, type = 'info') {
+db.notifications.unshift({
+id: uid('ntf'),
+userId,
+title,
+message,
+type,
+read: false,
+createdAt: new Date().toISOString()
+});
+if (db.notifications.length > 300) db.notifications = db.notifications.slice(0, 300);
+}
+function isPrimaryUser(user) {
+return Boolean(user && user.isPrimary === true);
+}
+function devOpenAddStaffModal() {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer' || !isPrimaryUser(actor)) {
+showToast('Hanya Developer Utama yang dapat menambah akun Owner/Developer.', 'error');
+return;
+}
+openModal(`
+<form onsubmit="devConfirmAddStaff(event)" class="p-6 space-y-3.5">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">Tambah Akun Owner / Dev</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<p class="text-[11px] text-zinc-500">Akun tambahan tidak memiliki akses hapus permanen atau pengaturan inti seperti akun Utama.</p>
+<div>
+<label class="block text-xs font-medium mb-1">Role Akun</label>
+<select id="staff-role" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm">
+<option value="owner">Owner Tambahan (Ke-2 dst.)</option>
+<option value="developer">Developer Tambahan (Ke-2 dst.)</option>
+</select>
+</div>
+<input id="staff-name" type="text" required placeholder="Nama Tampilan" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<input id="staff-username" type="text" required placeholder="Username (min. 3 karakter)" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<div class="relative">
+<input id="staff-password" type="password" required placeholder="Password (min. 1 huruf/angka)" class="w-full h-10 pl-3 pr-10 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<button type="button" id="staff-eye-btn" onclick="togglePasswordVisibility('staff-password', 'staff-eye-btn')" class="absolute right-0 top-0 h-10 w-10 flex items-center justify-center text-zinc-500">
+<i data-lucide="eye" class="w-4 h-4"></i>
+</button>
+</div>
+<div class="flex gap-2 pt-1">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Buat Akun</button>
+</div>
+</form>
+`);
+}
+function devConfirmAddStaff(e) {
+e.preventDefault();
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer' || !isPrimaryUser(actor)) return;
+const role = document.getElementById('staff-role').value;
+const displayName = (document.getElementById('staff-name').value || '').trim();
+const username = (document.getElementById('staff-username').value || '').trim();
+const password = document.getElementById('staff-password').value || '';
+if (username.length < 3 || !password) {
+showToast('Username minimal 3 karakter dan password wajib diisi.', 'error');
+return;
+}
+if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+showToast('Username sudah digunakan.', 'error');
+return;
+}
+const newStaff = {
+id: uid(role === 'owner' ? 'u_own' : 'u_dev'),
+username,
+displayName: displayName || username,
+passwordHash: hashCredential(username, password),
+role,
+isPrimary: false,
+balance: 0,
+avatarUrl: DEFAULT_AVATAR_SVG,
+blocked: false,
+createdAt: new Date().toISOString()
+};
+db.users.push(newStaff);
+addLog(actor.username, 'developer', `Menambahkan akun ${role === 'owner' ? 'Owner' : 'Developer'} tambahan: @${username}.`);
+saveDB(db);
+closeModal();
+showToast(`Akun ${role === 'owner' ? 'Owner' : 'Developer'} @${username} dibuat.`, 'success');
+render();
+}
+function devDeleteStaff(userId) {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer' || !isPrimaryUser(actor)) {
+showToast('Hanya Developer Utama yang dapat menghapus akun staff.', 'error');
+return;
+}
+const target = db.users.find(u => u.id === userId && !u.isPrimary && (u.role === 'owner' || u.role === 'developer'));
+if (!target) return;
+db.users = db.users.filter(u => u.id !== userId);
+addLog(actor.username, 'developer', `Menghapus akun staff @${target.username} (${target.role}).`);
+saveDB(db);
+showToast(`Akun @${target.username} dihapus.`, 'info');
+render();
+}
+function getUnreadCount(userId) {
+return db.notifications.filter(n => n.userId === userId && !n.read).length;
+}
+function showToast(message, type = 'info') {
+const container = document.getElementById('toast-container');
+if (!container) return;
+const el = document.createElement('div');
+const styles = {
+success: 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-zinc-800 dark:border-zinc-200',
+error: 'bg-red-600 text-white border-red-700',
+warning: 'bg-amber-500 text-zinc-950 border-amber-600',
+info: 'bg-white text-zinc-950 dark:bg-zinc-900 dark:text-zinc-50 border-zinc-200 dark:border-zinc-700'
+};
+el.className = `pointer-events-auto animate-slide-up flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${styles[type] || styles.info}`;
+const iconName = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : type === 'warning' ? 'alert-triangle' : 'info';
+el.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${esc(message)}</span>`;
+container.appendChild(el);
+if (window.lucide) lucide.createIcons({ nodes: [el] });
+setTimeout(() => {
+el.style.opacity = '0';
+el.style.transform = 'translateY(-6px)';
+el.style.transition = 'all 0.2s ease';
+setTimeout(() => el.remove(), 220);
+}, 3400);
+}
+function openModal(html) {
+const root = document.getElementById('modal-root');
+root.innerHTML = `<div class="animate-slide-up w-full max-w-md bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">${html}</div>`;
+root.classList.remove('hidden');
+root.classList.add('flex');
+root.onclick = (e) => {
+if (e.target === root) closeModal();
+};
+if (window.lucide) lucide.createIcons({ nodes: [root] });
+}
+function closeModal() {
+const root = document.getElementById('modal-root');
+root.classList.add('hidden');
+root.classList.remove('flex');
+root.innerHTML = '';
+}
+function copyText(text, label = 'Teks') {
+const done = () => showToast(`${label} berhasil disalin`, 'success');
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+} else {
+fallbackCopy(text, done);
+}
+}
+function fallbackCopy(text, cb) {
+const ta = document.createElement('textarea');
+ta.value = text;
+ta.style.position = 'fixed';
+ta.style.opacity = '0';
+document.body.appendChild(ta);
+ta.select();
+try { document.execCommand('copy'); } catch {}
+document.body.removeChild(ta);
+cb();
+}
+function readFileAsDataURL(file, maxDim, callback) {
+if (!file) return;
+if (!file.type.startsWith('image/')) {
+showToast('Harap pilih file gambar (PNG/JPG/WEBP).', 'error');
+return;
+}
+const reader = new FileReader();
+reader.onload = () => {
+const rawUrl = reader.result;
+// Skip canvas compression for SVGs or tiny files
+if (file.type === 'image/svg+xml' || file.size <= 180 * 1024) {
+callback(rawUrl);
+return;
+}
+const img = new Image();
+img.onload = () => {
+const limit = maxDim || 900;
+let { width, height } = img;
+if (width > limit || height > limit) {
+if (width >= height) {
+height = Math.round((height * limit) / width);
+width = limit;
+} else {
+width = Math.round((width * limit) / height);
+height = limit;
+}
+}
+const canvas = document.createElement('canvas');
+canvas.width = width;
+canvas.height = height;
+const ctx = canvas.getContext('2d');
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(0, 0, width, height);
+ctx.drawImage(img, 0, 0, width, height);
+const compressed = canvas.toDataURL('image/jpeg', 0.85);
+callback(compressed);
+};
+img.onerror = () => callback(rawUrl);
+img.src = rawUrl;
+};
+reader.onerror = () => showToast('Gagal membaca file gambar.', 'error');
+reader.readAsDataURL(file);
+}
+function syncRouteFromAuth() {
+const hash = window.location.hash || '';
+const user = getCurrentUser();
+if (user && user.blocked) {
+saveSession(null);
+session = null;
+showToast('Akun Anda telah diblokir oleh administrator.', 'error');
+ui.route = 'auth';
+return;
+}
+// Secret Developer portal route
+if (hash === '#/dev-portal' || hash === '#/developer-access') {
+if (user && user.role === 'developer') {
+ui.route = 'developer';
+} else {
+ui.route = 'dev-login';
+}
+return;
+}
+if (!user) {
+ui.route = 'auth';
+return;
+}
+if (user.role === 'developer') {
+ui.route = 'developer';
+} else if (user.role === 'owner') {
+ui.route = 'owner';
+} else {
+ui.route = 'user';
+}
+}
+function handleSecretTrigger() {
+secretTapCount++;
+clearTimeout(secretTapTimer);
+secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1600);
+if (secretTapCount >= 5) {
+secretTapCount = 0;
+window.location.hash = '#/dev-portal';
+syncRouteFromAuth();
+render();
+}
+}
+// Actions
+function togglePasswordVisibility(inputId, btnId) {
+const inp = document.getElementById(inputId);
+const btn = document.getElementById(btnId);
+if (!inp || !btn) return;
+const isHidden = inp.type === 'password';
+inp.type = isHidden ? 'text' : 'password';
+btn.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+if (window.lucide) lucide.createIcons({ nodes: [btn] });
+}
+function handlePublicLogin(e) {
+e.preventDefault();
+const username = (document.getElementById('login-username').value || '').trim();
+const password = document.getElementById('login-password').value || '';
+if (!username || !password) {
+showToast('Username dan password wajib diisi.', 'error');
+return;
+}
+const found = db.users.find(u => u.username.toLowerCase() === username.toLowerCase());
+if (!found) {
+showToast('Username atau password salah.', 'error');
+return;
+}
+// Unified login: User, Owner, and Developer can all log in from the same form.
+const inputHash = hashCredential(found.username, password);
+if (found.passwordHash !== inputHash) {
+showToast('Username atau password salah.', 'error');
+return;
+}
+if (db.settings.siteActive === false && found.role === 'user') {
+showToast('Website sedang dinonaktifkan sementara oleh Developer.', 'warning');
+return;
+}
+if (found.blocked) {
+showToast('Akun Anda sedang diblokir. Hubungi pengelola.', 'error');
+return;
+}
+session = { userId: found.id };
+saveSession(found.id);
+addLog(found.username, found.role, `Login ke dashboard ${found.role}.`);
+saveDB(db);
+window.location.hash = '';
+syncRouteFromAuth();
+showToast(`Selamat datang, ${found.displayName || found.username}`, 'success');
+render();
+}
+function handleDeveloperLogin(e) {
+e.preventDefault();
+const username = (document.getElementById('dev-username').value || '').trim();
+const password = document.getElementById('dev-password').value || '';
+if (!username || !password) {
+showToast('Masukkan kredensial dengan lengkap.', 'error');
+return;
+}
+const found = db.users.find(u => u.role === 'developer' && u.username.toUpperCase() === username.toUpperCase());
+if (!found) {
+showToast('Akses ditolak.', 'error');
+return;
+}
+const inputHash = hashCredential(found.username, password);
+if (found.passwordHash !== inputHash) {
+showToast('Akses ditolak.', 'error');
+return;
+}
+session = { userId: found.id };
+saveSession(found.id);
+addLog(found.username, 'developer', 'Login melalui portal khusus Developer.');
+saveDB(db);
+syncRouteFromAuth();
+showToast('Akses Developer diverifikasi.', 'success');
+render();
+}
+function handleRegister(e) {
+e.preventDefault();
+if (db.settings.siteActive === false) {
+showToast('Pendaftaran ditutup sementara karena website sedang nonaktif.', 'warning');
+return;
+}
+const username = (document.getElementById('reg-username').value || '').trim();
+const displayName = (document.getElementById('reg-name').value || '').trim();
+const password = document.getElementById('reg-password').value || '';
+if (username.length < 3) {
+showToast('Username minimal 3 karakter.', 'error');
+return;
+}
+if (!/^[a-zA-Z0-9_.-]+$/.test(username)) {
+showToast('Username hanya boleh huruf, angka, titik, strip, atau garis bawah.', 'error');
+return;
+}
+if (!/^[a-zA-Z0-9].*$/.test(password) || password.length < 1) {
+showToast('Password minimal 1 huruf atau angka.', 'error');
+return;
+}
+if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+showToast('Username sudah terdaftar.', 'error');
+return;
+}
+const newUser = {
+id: uid('u'),
+username,
+displayName: displayName || username,
+passwordHash: hashCredential(username, password),
+userPasswordView: password,
+role: 'user',
+balance: 0,
+avatarUrl: DEFAULT_AVATAR_SVG,
+blocked: false,
+createdAt: new Date().toISOString()
+};
+db.users.push(newUser);
+addNotification(newUser.id, 'Akun Berhasil Dibuat', `Selamat datang di ${db.settings.siteName}. Silakan Top Up saldo via QRIS untuk mulai membeli NOKOS.`, 'info');
+addLog(newUser.username, 'user', 'Registrasi akun pengguna baru.');
+saveDB(db);
+session = { userId: newUser.id };
+saveSession(newUser.id);
+ui.userTab = 'overview';
+syncRouteFromAuth();
+showToast('Pendaftaran berhasil! Selamat datang.', 'success');
+render();
+}
+function handleLogout() {
+const user = getCurrentUser();
+if (user) {
+addLog(user.username, user.role, 'Logout dari sistem.');
+saveDB(db);
+}
+session = null;
+saveSession(null);
+ui.notifOpen = false;
+ui.mobileMenuOpen = false;
+ui.activeOrderId = null;
+window.location.hash = '';
+syncRouteFromAuth();
+showToast('Anda telah keluar dari akun.', 'info');
+render();
+}
+// User Actions
+function buyNokos(numberId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+if (user.blocked) {
+handleLogout();
+return;
+}
+const item = db.numbers.find(n => n.id === numberId);
+if (!item || !item.available) {
+showToast('Nomor NOKOS ini sudah habis atau tidak tersedia.', 'error');
+render();
+return;
+}
+const server = db.servers.find(s => s.id === item.serverId);
+if (user.balance < item.price) {
+openModal(`
+<div class="p-6 text-center">
+<div class="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto mb-4">
+<i data-lucide="wallet" class="w-6 h-6"></i>
+</div>
+<h3 class="text-lg font-bold mb-1.5">Saldo Tidak Mencukupi</h3>
+<p class="text-sm text-zinc-500 dark:text-zinc-400 mb-5">
+Harga layanan <strong class="text-zinc-950 dark:text-white">${esc(item.code)}</strong> adalah <strong class="text-zinc-950 dark:text-white">${formatIDR(item.price)}</strong>, sementara saldo Anda <strong class="text-zinc-950 dark:text-white">${formatIDR(user.balance)}</strong>.
+</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">Tutup</button>
+<button onclick="closeModal(); ui.userTab='topup'; render();" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold hover:opacity-90 transition">Top Up Saldo</button>
+</div>
+</div>
+`);
+return;
+}
+openModal(`
+<div class="p-6">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold">Konfirmasi Pembelian</h3>
+<button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="space-y-3 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm mb-5">
+<div class="flex justify-between"><span class="text-zinc-500 dark:text-zinc-400">Server</span><span class="font-semibold">${esc(server ? server.name : '-')}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500 dark:text-zinc-400">Layanan NOKOS</span><span class="font-mono font-semibold">${esc(item.code)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500 dark:text-zinc-400">Harga</span><span class="font-bold">${formatIDR(item.price)}</span></div>
+<div class="border-t border-zinc-200 dark:border-zinc-800 pt-2.5 flex justify-between"><span class="text-zinc-500 dark:text-zinc-400">Sisa Saldo Setelah Beli</span><span class="font-semibold">${formatIDR(user.balance - item.price)}</span></div>
+</div>
+<p class="text-xs text-zinc-500 dark:text-zinc-400 mb-5">Nomor telepon hanya akan ditampilkan setelah pembayaran berhasil dipotong dari saldo Anda.</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">Batal</button>
+<button onclick="confirmBuyNokos('${item.id}')" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold hover:opacity-90 transition">Bayar &amp; Beli</button>
+</div>
+</div>
+`);
+}
+function confirmBuyNokos(numberId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const item = db.numbers.find(n => n.id === numberId);
+if (!item || !item.available) {
+closeModal();
+showToast('Nomor sudah tidak tersedia.', 'error');
+render();
+return;
+}
+if (user.balance < item.price) {
+closeModal();
+showToast('Saldo tidak mencukupi.', 'error');
+return;
+}
+const server = db.servers.find(s => s.id === item.serverId);
+const now = new Date().toISOString();
+// Deduct balance & reserve number
+user.balance -= item.price;
+item.available = false;
+const order = {
+id: uid('ord'),
+userId: user.id,
+username: user.username,
+serverId: item.serverId,
+serverName: server ? server.name : 'Server',
+numberId: item.id,
+serviceCode: item.code,
+phone: item.phone,
+price: item.price,
+status: 'MENUNGGU OTP',
+otpCode: null,
+otpSentAt: null,
+createdAt: now
+};
+db.orders.unshift(order);
+db.transactions.unshift({
+id: uid('trx'),
+userId: user.id,
+username: user.username,
+type: 'PURCHASE',
+amount: -item.price,
+status: 'BERHASIL',
+note: `Pembelian NOKOS ${order.serviceCode} (${order.serverName})`,
+createdAt: now
+});
+addNotification(user.id, 'Pesanan Berhasil', `Pembelian NOKOS ${order.serviceCode} (${order.serverName}) berhasil. Status: MENUNGGU OTP.`, 'success');
+addNotification(user.id, 'Saldo Berkurang', `Saldo berkurang ${formatIDR(item.price)}. Sisa saldo: ${formatIDR(user.balance)}.`, 'info');
+addLog(user.username, 'user', `Membeli NOKOS ${order.serviceCode} (${order.serverName}) seharga ${formatIDR(item.price)}.`);
+saveDB(db);
+closeModal();
+ui.activeOrderId = order.id;
+ui.userTab = 'orders';
+showToast('Pesanan berhasil! Nomor NOKOS ditampilkan di pojok kiri bawah.', 'success');
+render();
+}
+function cancelUserOrder(orderId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const order = db.orders.find(o => o.id === orderId && o.userId === user.id);
+if (!order) return;
+if ((order.category && order.category !== 'NOKOS') || order.otpCode || (order.status !== 'MENUNGGU OTP' && order.status !== 'TERKONFIRMASI')) {
+showToast('Pesanan ini tidak dapat dibatalkan karena OTP sudah tersedia atau status sudah final.', 'error');
+return;
+}
+openModal(`
+<div class="p-6">
+<div class="flex items-center justify-between mb-3">
+<h3 class="text-lg font-bold">Batalkan Pesanan?</h3>
+<button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<p class="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
+OTP belum masuk untuk pesanan <strong class="text-zinc-950 dark:text-white">${esc(order.serverName)} • ${esc(order.serviceCode)}</strong>. Jika dibatalkan, saldo sebesar <strong class="text-zinc-950 dark:text-white">${formatIDR(order.price)}</strong> akan dikembalikan penuh ke akun Anda.
+</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">Kembali</button>
+<button onclick="confirmCancelUserOrder('${order.id}')" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">Batalkan &amp; Refund</button>
+</div>
+</div>
+`);
+}
+function confirmCancelUserOrder(orderId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const order = db.orders.find(o => o.id === orderId && o.userId === user.id);
+if (!order || (order.category && order.category !== 'NOKOS') || order.otpCode || (order.status !== 'MENUNGGU OTP' && order.status !== 'TERKONFIRMASI')) {
+closeModal();
+showToast('Pesanan tidak dapat dibatalkan.', 'error');
+render();
+return;
+}
+const now = new Date().toISOString();
+order.status = 'DIBATALKAN';
+user.balance += order.price;
+// Return number to stock automatically
+const numItem = db.numbers.find(n => n.id === order.numberId);
+if (numItem) numItem.available = true;
+db.transactions.unshift({
+id: uid('trx'),
+userId: user.id,
+username: user.username,
+type: 'REFUND',
+amount: order.price,
+status: 'BERHASIL',
+note: `Refund pembatalan NOKOS ${order.serviceCode} (${order.serverName})`,
+createdAt: now
+});
+addNotification(user.id, 'Pesanan Dibatalkan', `Pesanan NOKOS ${order.serviceCode} dibatalkan. Saldo ${formatIDR(order.price)} telah dikembalikan.`, 'info');
+addLog(user.username, 'user', `Membatalkan pesanan NOKOS ${order.serviceCode} (OTP belum masuk) & refund ${formatIDR(order.price)}.`);
+saveDB(db);
+closeModal();
+showToast(`Pesanan dibatalkan. Saldo ${formatIDR(order.price)} dikembalikan.`, 'success');
+render();
+}
+// ==================== PREMIUM APPS, GAME TOP UP & BELI APLIKASI ====================
+function showInsufficientBalanceModal(label, price, balance) {
+openModal(`
+<div class="p-6 text-center">
+<div class="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto mb-4">
+<i data-lucide="wallet" class="w-6 h-6"></i>
+</div>
+<h3 class="text-lg font-bold mb-1.5">Saldo Tidak Mencukupi</h3>
+<p class="text-sm text-zinc-500 dark:text-zinc-400 mb-5">
+Harga <strong class="text-zinc-950 dark:text-white">${esc(label)}</strong> adalah <strong class="text-zinc-950 dark:text-white">${formatIDR(price)}</strong>, saldo Anda <strong class="text-zinc-950 dark:text-white">${formatIDR(balance)}</strong>.
+</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Tutup</button>
+<button onclick="closeModal(); ui.userTab='topup'; render();" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Top Up Saldo</button>
+</div>
+</div>
+`);
+}
+function buyPremiumApp(premId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const item = db.premiumApps.find(p => p.id === premId);
+if (!item) return;
+if (user.balance < item.price) {
+showInsufficientBalanceModal(`${item.name} (${item.duration})`, item.price, user.balance);
+return;
+}
+openModal(`
+<form onsubmit="confirmBuyPremiumApp(event, '${item.id}')" class="p-6">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold">Konfirmasi Aplikasi Premium</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="space-y-2.5 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm mb-4">
+<div class="flex justify-between"><span class="text-zinc-500">Produk</span><span class="font-bold">${esc(item.name)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Durasi</span><span class="font-medium">${esc(item.duration)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Harga</span><span class="font-mono font-bold">${formatIDR(item.price)}</span></div>
+<div class="flex justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2"><span class="text-zinc-500">Sisa Saldo</span><span class="font-mono font-semibold">${formatIDR(user.balance - item.price)}</span></div>
+</div>
+<div class="mb-4">
+<label class="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">Email Anda (Wajib untuk pengiriman akses)</label>
+<input id="prem-buyer-email" type="email" required placeholder="contoh@gmail.com" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+</div>
+<p class="text-[11px] text-zinc-500 mb-4">Perhatian: Pembelian aplikasi premium <strong>tidak dapat dibatalkan</strong> setelah dibayar. Pastikan email Anda sudah benar.</p>
+<div class="flex gap-2">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Bayar &amp; Beli</button>
+</div>
+</form>
+`);
+}
+function confirmBuyPremiumApp(e, premId) {
+if (e && e.preventDefault) e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const item = db.premiumApps.find(p => p.id === premId);
+if (!item || user.balance < item.price) {
+closeModal();
+showToast('Saldo tidak mencukupi.', 'error');
+return;
+}
+const buyerEmail = (document.getElementById('prem-buyer-email')?.value || '').trim();
+if (!buyerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) {
+showToast('Masukkan alamat email yang valid.', 'error');
+return;
+}
+const now = new Date().toISOString();
+user.balance -= item.price;
+const order = {
+id: uid('ord'),
+userId: user.id,
+username: user.username,
+category: 'PREMIUM',
+serverName: 'PREMIUM',
+serviceCode: `${item.name} (${item.duration})`,
+phone: `Email: ${buyerEmail}`,
+buyerEmail,
+price: item.price,
+status: 'TERKONFIRMASI',
+otpCode: null,
+downloadUrl: null,
+createdAt: now
+};
+db.orders.unshift(order);
+db.transactions.unshift({
+id: uid('trx'),
+userId: user.id,
+username: user.username,
+type: 'PURCHASE',
+amount: -item.price,
+status: 'BERHASIL',
+note: `Aplikasi Premium: ${item.name} (${item.duration}) • ${buyerEmail}`,
+createdAt: now
+});
+addNotification(user.id, 'Pembelian Premium Berhasil', `${item.name} (${item.duration}) untuk email ${buyerEmail} sedang diproses. Pesanan tidak dapat dibatalkan.`, 'success');
+addLog(user.username, 'user', `Membeli Aplikasi Premium ${item.name} • Email: ${buyerEmail} (${formatIDR(item.price)}).`);
+saveDB(db);
+closeModal();
+ui.activeOrderId = order.id;
+ui.userTab = 'orders';
+showToast('Pembelian aplikasi premium berhasil!', 'success');
+render();
+}
+function buyGameTopup(gameId, pkgId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const game = db.games.find(g => g.id === gameId);
+if (!game) return;
+const pkg = game.packages.find(p => p.id === pkgId);
+if (!pkg) return;
+const gameUserId = (document.getElementById('game-uid-input')?.value || '').trim();
+const gameZoneId = (document.getElementById('game-zone-input')?.value || '').trim();
+if (!gameUserId) {
+showToast('Masukkan User ID Game terlebih dahulu.', 'error');
+return;
+}
+if (game.requiresZone && !gameZoneId) {
+showToast('Masukkan Zone ID / Server game terlebih dahulu.', 'error');
+return;
+}
+if (user.balance < pkg.price) {
+showInsufficientBalanceModal(`${game.name} - ${pkg.label}`, pkg.price, user.balance);
+return;
+}
+const targetId = game.requiresZone ? `${gameUserId} (${gameZoneId})` : gameUserId;
+openModal(`
+<div class="p-6">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold">Konfirmasi Top Up Game</h3>
+<button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="space-y-2.5 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm mb-4">
+<div class="flex justify-between"><span class="text-zinc-500">Game</span><span class="font-bold">${esc(game.name)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Nominal</span><span class="font-semibold">${esc(pkg.label)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">User ID</span><span class="font-mono font-bold">${esc(targetId)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Harga</span><span class="font-mono font-bold">${formatIDR(pkg.price)}</span></div>
+<div class="flex justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2"><span class="text-zinc-500">Sisa Saldo</span><span class="font-mono font-semibold">${formatIDR(user.balance - pkg.price)}</span></div>
+</div>
+<p class="text-[11px] text-zinc-500 mb-4">Perhatian: Top Up Game <strong>tidak dapat dibatalkan</strong>. Pastikan User ID sudah benar.</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button onclick="confirmBuyGameTopup('${game.id}', '${pkg.id}', '${esc(targetId)}')" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Bayar &amp; Top Up</button>
+</div>
+</div>
+`);
+}
+function confirmBuyGameTopup(gameId, pkgId, targetId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const game = db.games.find(g => g.id === gameId);
+const pkg = game ? game.packages.find(p => p.id === pkgId) : null;
+if (!game || !pkg || user.balance < pkg.price) {
+closeModal();
+showToast('Saldo tidak mencukupi.', 'error');
+return;
+}
+const now = new Date().toISOString();
+user.balance -= pkg.price;
+const order = {
+id: uid('ord'),
+userId: user.id,
+username: user.username,
+category: 'GAME',
+serverName: game.name,
+serviceCode: pkg.label,
+phone: `ID: ${targetId}`,
+price: pkg.price,
+status: 'TERKONFIRMASI',
+otpCode: null,
+downloadUrl: null,
+createdAt: now
+};
+db.orders.unshift(order);
+db.transactions.unshift({
+id: uid('trx'),
+userId: user.id,
+username: user.username,
+type: 'PURCHASE',
+amount: -pkg.price,
+status: 'BERHASIL',
+note: `Top Up Game ${game.name} (${pkg.label}) • ID: ${targetId}`,
+createdAt: now
+});
+addNotification(user.id, 'Top Up Game Diproses', `${game.name} ${pkg.label} untuk ID ${targetId} berhasil dibayar.`, 'success');
+addLog(user.username, 'user', `Top Up Game ${game.name} ${pkg.label} (ID: ${targetId}) seharga ${formatIDR(pkg.price)}.`);
+saveDB(db);
+closeModal();
+ui.activeOrderId = order.id;
+ui.userTab = 'orders';
+showToast('Top Up Game berhasil dibuat!', 'success');
+render();
+}
+function buyStoreApp(appId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const item = db.storeApps.find(a => a.id === appId);
+if (!item) return;
+if (user.balance < item.price) {
+showInsufficientBalanceModal(item.name, item.price, user.balance);
+return;
+}
+const roleList = (item.roleOptions || 'User, VIP, Reseller').split(',').map(r => r.trim()).filter(Boolean);
+openModal(`
+<form onsubmit="confirmBuyStoreApp(event, '${item.id}')" class="p-6 space-y-3.5 overflow-y-auto">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">Konfirmasi Beli Aplikasi</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="space-y-2 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm">
+<div class="flex justify-between"><span class="text-zinc-500">Aplikasi</span><span class="font-bold">${esc(item.name)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Harga</span><span class="font-mono font-bold">${formatIDR(item.price)}</span></div>
+<div class="flex justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2"><span class="text-zinc-500">Sisa Saldo</span><span class="font-mono font-semibold">${formatIDR(user.balance - item.price)}</span></div>
+</div>
+${item.reqUsernameEmail ? `
+<div>
+<label class="block text-xs font-semibold text-zinc-500 mb-1">Username / Email Akun Aplikasi (Wajib)</label>
+<input id="app-buy-user" type="text" required placeholder="Masukkan username atau email" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+</div>
+` : ''}
+${item.reqPassword ? `
+<div>
+<label class="block text-xs font-semibold text-zinc-500 mb-1">Password Akun Aplikasi (Wajib)</label>
+<div class="relative">
+<input id="app-buy-pass" type="password" required placeholder="Masukkan password" class="w-full h-10 pl-3 pr-10 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<button type="button" id="app-buy-eye" onclick="togglePasswordVisibility('app-buy-pass', 'app-buy-eye')" class="absolute right-0 top-0 h-10 w-10 flex items-center justify-center text-zinc-500">
+<i data-lucide="eye" class="w-4 h-4"></i>
+</button>
+</div>
+</div>
+` : ''}
+${item.reqRole ? `
+<div>
+<label class="block text-xs font-semibold text-zinc-500 mb-1">Pilih Role (Wajib)</label>
+<select id="app-buy-role" required class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm">
+${roleList.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}
+</select>
+</div>
+` : ''}
+<p class="text-[11px] text-zinc-500">Link aplikasi otomatis muncul setelah dibayar. Pembelian aplikasi <strong>tidak dapat dibatalkan</strong>.</p>
+<div class="flex gap-2">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Bayar &amp; Ambil Link</button>
+</div>
+</form>
+`);
+}
+function confirmBuyStoreApp(e, appId) {
+if (e && e.preventDefault) e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const item = db.storeApps.find(a => a.id === appId);
+if (!item || user.balance < item.price) {
+closeModal();
+showToast('Saldo tidak mencukupi.', 'error');
+return;
+}
+const buyerUsernameEmail = item.reqUsernameEmail ? (document.getElementById('app-buy-user')?.value || '').trim() : '';
+const buyerPassword = item.reqPassword ? (document.getElementById('app-buy-pass')?.value || '') : '';
+const buyerRole = item.reqRole ? (document.getElementById('app-buy-role')?.value || '').trim() : '';
+if ((item.reqUsernameEmail && !buyerUsernameEmail) || (item.reqPassword && !buyerPassword) || (item.reqRole && !buyerRole)) {
+showToast('Lengkapi semua kolom yang wajib diisi.', 'error');
+return;
+}
+const detailParts = [];
+if (buyerUsernameEmail) detailParts.push(`User: ${buyerUsernameEmail}`);
+if (buyerRole) detailParts.push(`Role: ${buyerRole}`);
+const summaryLabel = detailParts.length > 0 ? detailParts.join(' • ') : 'Akses Link Tersedia';
+const now = new Date().toISOString();
+user.balance -= item.price;
+const order = {
+id: uid('ord'),
+userId: user.id,
+username: user.username,
+category: 'APP',
+serverName: 'APLIKASI',
+serviceCode: item.name,
+phone: summaryLabel,
+buyerUsernameEmail,
+buyerPassword,
+buyerRole,
+price: item.price,
+status: 'SELESAI',
+otpCode: null,
+downloadUrl: item.downloadUrl,
+createdAt: now
+};
+db.orders.unshift(order);
+db.transactions.unshift({
+id: uid('trx'),
+userId: user.id,
+username: user.username,
+type: 'PURCHASE',
+amount: -item.price,
+status: 'BERHASIL',
+note: `Beli Aplikasi: ${item.name}`,
+createdAt: now
+});
+addNotification(user.id, 'Link Aplikasi Tersedia!', `Pembelian ${item.name} berhasil. Link aplikasi sudah aktif di halaman pesanan.`, 'success');
+addLog(user.username, 'user', `Membeli aplikasi ${item.name} seharga ${formatIDR(item.price)}.`);
+saveDB(db);
+closeModal();
+ui.activeOrderId = order.id;
+ui.userTab = 'orders';
+showToast('Pembelian berhasil! Link aplikasi sudah muncul.', 'success');
+render();
+}
+// Developer Store App (APK) CRUD
+let tempAppPhotoData = '';
+function devHandleTempAppPhoto(input) {
+if (!input.files || !input.files[0]) return;
+readFileAsDataURL(input.files[0], 512, (dataUrl) => {
+tempAppPhotoData = dataUrl;
+const prev = document.getElementById('dev-app-photo-preview');
+if (prev) prev.src = dataUrl;
+showToast('Foto siap disimpan.', 'info');
+});
+}
+function devSaveStoreApp(e, editId = '') {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const name = (document.getElementById('dev-app-name').value || '').trim();
+const price = parseInt(document.getElementById('dev-app-price').value, 10);
+const description = (document.getElementById('dev-app-desc').value || '').trim();
+const downloadUrl = (document.getElementById('dev-app-link').value || '').trim();
+const reqUsernameEmail = Boolean(document.getElementById('dev-app-req-user')?.checked);
+const reqPassword = Boolean(document.getElementById('dev-app-req-pass')?.checked);
+const reqRole = Boolean(document.getElementById('dev-app-req-role')?.checked);
+const roleOptions = (document.getElementById('dev-app-role-opts')?.value || 'User, VIP, Reseller').trim();
+if (!name || isNaN(price) || price < 0 || !downloadUrl) {
+showToast('Nama, harga, dan link aplikasi wajib diisi.', 'error');
+return;
+}
+if (editId) {
+const existing = db.storeApps.find(a => a.id === editId);
+if (!existing) return;
+existing.name = name;
+existing.price = price;
+existing.description = description;
+existing.downloadUrl = downloadUrl;
+existing.reqUsernameEmail = reqUsernameEmail;
+existing.reqPassword = reqPassword;
+existing.reqRole = reqRole;
+existing.roleOptions = roleOptions;
+if (tempAppPhotoData) existing.imageUrl = tempAppPhotoData;
+addLog(user.username, 'developer', `Mengedit aplikasi toko: ${name}.`);
+showToast(`Aplikasi ${name} diperbarui.`, 'success');
+} else {
+db.storeApps.push({
+id: uid('app'),
+name,
+price,
+description,
+downloadUrl,
+reqUsernameEmail,
+reqPassword,
+reqRole,
+roleOptions,
+imageUrl: tempAppPhotoData || makeMonochromeIcon(name.slice(0, 3).toUpperCase(), '#09090b', '#ffffff')
+});
+addLog(user.username, 'developer', `Menambahkan aplikasi baru: ${name} (${formatIDR(price)}).`);
+showToast(`Aplikasi ${name} ditambahkan.`, 'success');
+}
+tempAppPhotoData = '';
+saveDB(db);
+closeModal();
+render();
+}
+function devOpenAppModal(editId = '') {
+tempAppPhotoData = '';
+const existing = editId ? db.storeApps.find(a => a.id === editId) : null;
+const previewImg = existing ? existing.imageUrl : makeMonochromeIcon('APP', '#09090b', '#ffffff');
+openModal(`
+<form onsubmit="devSaveStoreApp(event, '${editId}')" class="p-6 space-y-3.5 overflow-y-auto">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">${existing ? 'Edit Aplikasi' : 'Tambah Aplikasi'}</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="flex items-center gap-3">
+<img id="dev-app-photo-preview" src="${esc(previewImg)}" class="w-14 h-14 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0" />
+<label class="h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-900">
+<i data-lucide="upload" class="w-3.5 h-3.5"></i>
+<span>Upload Foto</span>
+<input type="file" accept="image/*" class="hidden" onchange="devHandleTempAppPhoto(this)" />
+</label>
+</div>
+<input id="dev-app-name" type="text" required value="${esc(existing?.name || '')}" placeholder="Nama Aplikasi" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<input id="dev-app-price" type="number" min="0" required value="${existing ? existing.price : ''}" placeholder="Harga (Rp)" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-mono" />
+<input id="dev-app-desc" type="text" value="${esc(existing?.description || '')}" placeholder="Deskripsi singkat" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<input id="dev-app-link" type="url" required value="${esc(existing?.downloadUrl || '')}" placeholder="https://link-aplikasi-anda.com" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+<div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2">
+<div class="text-xs font-bold">Kolom Wajib Diisi User Saat Membeli</div>
+<label class="flex items-center gap-2 text-xs"><input id="dev-app-req-user" type="checkbox" ${existing?.reqUsernameEmail ? 'checked' : ''} class="rounded" /> <span>Minta Username / Email</span></label>
+<label class="flex items-center gap-2 text-xs"><input id="dev-app-req-pass" type="checkbox" ${existing?.reqPassword ? 'checked' : ''} class="rounded" /> <span>Minta Password</span></label>
+<label class="flex items-center gap-2 text-xs"><input id="dev-app-req-role" type="checkbox" ${existing?.reqRole ? 'checked' : ''} class="rounded" /> <span>Minta Pilihan Role</span></label>
+<input id="dev-app-role-opts" type="text" value="${esc(existing?.roleOptions || 'User, VIP, Reseller')}" placeholder="Pilihan role (pisahkan koma)" class="w-full h-9 px-3 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs" />
+</div>
+<div class="flex gap-2 pt-1">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Simpan</button>
+</div>
+</form>
+`);
+}
+function devDeleteStoreApp(appId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer' || !isPrimaryUser(user)) {
+showToast('Hanya Developer Utama yang dapat menghapus aplikasi.', 'error');
+return;
+}
+const item = db.storeApps.find(a => a.id === appId);
+db.storeApps = db.storeApps.filter(a => a.id !== appId);
+addLog(user.username, 'developer', `Menghapus aplikasi ${item ? item.name : appId}.`);
+saveDB(db);
+showToast('Aplikasi dihapus.', 'info');
+render();
+}
+// Developer Premium App CRUD
+function devOpenPremModal(editId = '') {
+const existing = editId ? db.premiumApps.find(p => p.id === editId) : null;
+openModal(`
+<form onsubmit="devSavePremApp(event, '${editId}')" class="p-6 space-y-3.5">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">${existing ? 'Edit Aplikasi Premium' : 'Tambah Aplikasi Premium'}</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<input id="dev-prem-name" type="text" required value="${esc(existing?.name || '')}" placeholder="Nama (mis: Alight Motion Pro)" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<div class="grid grid-cols-2 gap-2">
+<input id="dev-prem-dur" type="text" required value="${esc(existing?.duration || '1 Bulan')}" placeholder="Durasi" class="h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<input id="dev-prem-price" type="number" min="0" required value="${existing ? existing.price : ''}" placeholder="Harga (Rp)" class="h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-mono" />
+</div>
+<input id="dev-prem-desc" type="text" value="${esc(existing?.description || '')}" placeholder="Deskripsi singkat" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<div class="flex gap-2 pt-1">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Simpan</button>
+</div>
+</form>
+`);
+}
+function devSavePremApp(e, editId = '') {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const name = (document.getElementById('dev-prem-name').value || '').trim();
+const duration = (document.getElementById('dev-prem-dur').value || '').trim();
+const price = parseInt(document.getElementById('dev-prem-price').value, 10);
+const description = (document.getElementById('dev-prem-desc').value || '').trim();
+if (!name || isNaN(price) || price < 0) return;
+if (editId) {
+const p = db.premiumApps.find(x => x.id === editId);
+if (p) { p.name = name; p.duration = duration; p.price = price; p.description = description; }
+showToast(`${name} diperbarui.`, 'success');
+} else {
+db.premiumApps.push({
+id: uid('prem'), name, duration, price, description,
+imageUrl: makeMonochromeIcon(name.slice(0, 2).toUpperCase(), '#18181b', '#ffffff'),
+deliveryNote: 'Akun/akses dikirim Owner setelah konfirmasi.'
+});
+showToast(`${name} ditambahkan.`, 'success');
+}
+saveDB(db);
+closeModal();
+render();
+}
+function devDeletePremApp(premId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer' || !isPrimaryUser(user)) {
+showToast('Hanya Developer Utama yang dapat menghapus item premium.', 'error');
+return;
+}
+db.premiumApps = db.premiumApps.filter(p => p.id !== premId);
+saveDB(db);
+showToast('Item dihapus.', 'info');
+render();
+}
+function submitTopup(e) {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'user') return;
+const amount = parseInt(document.getElementById('topup-amount').value, 10);
+if (isNaN(amount) || amount < 1000) {
+showToast('Minimal Top Up adalah Rp 1.000.', 'error');
+return;
+}
+const trx = {
+id: uid('trx'),
+userId: user.id,
+username: user.username,
+type: 'TOPUP',
+amount,
+status: 'MENUNGGU VERIFIKASI',
+note: 'Top Up Saldo via QRIS',
+createdAt: new Date().toISOString()
+};
+db.transactions.unshift(trx);
+addNotification(user.id, 'Pengajuan Top Up Dibuat', `Permintaan Top Up ${formatIDR(amount)} via QRIS sedang menunggu verifikasi pembayaran.`, 'info');
+addLog(user.username, 'user', `Mengajukan Top Up QRIS sebesar ${formatIDR(amount)}.`);
+saveDB(db);
+showToast('Permintaan Top Up dikirim. Saldo bertambah setelah diverifikasi.', 'success');
+render();
+}
+function updateProfile(e) {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user) return;
+const newName = (document.getElementById('prof-name').value || '').trim();
+if (!newName) {
+showToast('Nama profil tidak boleh kosong.', 'error');
+return;
+}
+user.displayName = newName;
+addLog(user.username, user.role, `Memperbarui nama profil menjadi ${newName}.`);
+saveDB(db);
+showToast('Profil berhasil diperbarui.', 'success');
+render();
+}
+function handleAvatarUpload(input) {
+const user = getCurrentUser();
+if (!user || !input.files || !input.files[0]) return;
+readFileAsDataURL(input.files[0], 450, (dataUrl) => {
+user.avatarUrl = dataUrl;
+addLog(user.username, user.role, 'Mengganti foto profil akun.');
+saveDB(db);
+showToast('Foto profil diperbarui.', 'success');
+render();
+});
+}
+function markAllNotifRead() {
+const user = getCurrentUser();
+if (!user) return;
+db.notifications.forEach(n => {
+if (n.userId === user.id) n.read = true;
+});
+saveDB(db);
+render();
+}
+// Developer Actions
+function devSaveSettings(e) {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const siteName = (document.getElementById('dev-site-name').value || '').trim();
+const tagline = (document.getElementById('dev-site-tagline').value || '').trim();
+if (!siteName) {
+showToast('Nama website wajib diisi.', 'error');
+return;
+}
+const msgEl = document.getElementById('dev-maintenance-msg');
+db.settings.siteName = siteName;
+db.settings.tagline = tagline;
+const marqueeEl = document.getElementById('dev-marquee-text');
+if (msgEl) db.settings.maintenanceMessage = (msgEl.value || '').trim() || 'Website sedang dalam pemeliharaan sementara.';
+if (marqueeEl) db.settings.marqueeText = (marqueeEl.value || '').trim();
+document.title = `${siteName} — Platform NOKOS & OTP`;
+addLog(user.username, 'developer', `Mengubah pengaturan website (${siteName}).`);
+saveDB(db);
+showToast('Pengaturan website berhasil disimpan.', 'success');
+render();
+}
+function devUploadAsset(field, input) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer' || !input.files || !input.files[0]) return;
+const maxDim = field === 'qrisUrl' ? 960 : 512;
+readFileAsDataURL(input.files[0], maxDim, (dataUrl) => {
+db.settings[field] = dataUrl;
+const labels = { logoUrl: 'Logo website', siteAvatarUrl: 'Foto profil website', qrisUrl: 'Gambar QRIS' };
+addLog(user.username, 'developer', `Mengganti ${labels[field] || field}.`);
+saveDB(db);
+showToast(`${labels[field] || 'Gambar'} berhasil diperbarui.`, 'success');
+input.value = '';
+render();
+});
+}
+function devSaveQrisUrl(e) {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const url = (document.getElementById('dev-qris-url-input').value || '').trim();
+if (!url || !/^https?:\/\//i.test(url)) {
+showToast('Masukkan link gambar yang diawali https://', 'error');
+return;
+}
+db.settings.qrisUrl = url;
+addLog(user.username, 'developer', 'Mengganti gambar QRIS melalui URL.');
+saveDB(db);
+showToast('URL gambar QRIS berhasil disimpan.', 'success');
+render();
+}
+function devSendReceiptPhoto(orderId, input) {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer') return;
+const order = db.orders.find(o => o.id === orderId);
+if (!order || !input.files || !input.files[0]) return;
+readFileAsDataURL(input.files[0], 960, (dataUrl) => {
+order.receiptImageUrl = dataUrl;
+order.receiptSentAt = new Date().toISOString();
+addNotification(order.userId, 'Foto Transaksi Tersedia', `Developer telah mengirim bukti/foto transaksi untuk pesanan ${order.serviceCode}.`, 'success');
+addLog(actor.username, 'developer', `Mengirim foto transaksi untuk pesanan ${order.id} (@${order.username} • ${order.serviceCode}).`);
+saveDB(db);
+input.value = '';
+showToast(`Foto transaksi dikirim ke @${order.username}.`, 'success');
+render();
+});
+}
+function openImagePreviewModal(title, imgUrl) {
+if (!imgUrl) return;
+openModal(`
+<div class="p-4 space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="text-sm font-bold">${esc(title)}</h3>
+<button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<img src="${esc(imgUrl)}" alt="${esc(title)}" class="w-full max-h-[70vh] object-contain rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900" />
+<a href="${esc(imgUrl)}" download="bukti-transaksi.jpg" class="w-full h-10 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold flex items-center justify-center gap-2">
+<i data-lucide="download" class="w-3.5 h-3.5"></i>
+<span>Simpan Foto</span>
+</a>
+</div>
+`);
+}
+function devSaveSupportLinks(e) {
+e.preventDefault();
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer' || !isPrimaryUser(actor)) {
+showToast('Hanya Developer Utama yang dapat mengubah link Support.', 'error');
+return;
+}
+db.settings.support = {
+telegramDev: (document.getElementById('sup-tg-dev')?.value || '').trim(),
+tiktokDev: (document.getElementById('sup-tt-dev')?.value || '').trim(),
+waChannel: (document.getElementById('sup-wa-ch')?.value || '').trim(),
+tgChannel: (document.getElementById('sup-tg-ch')?.value || '').trim()
+};
+addLog(actor.username, 'developer', 'Memperbarui link akun & channel Support Developer.');
+saveDB(db);
+showToast('Link Support berhasil disimpan.', 'success');
+render();
+}
+function devToggleSiteActive() {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer' || !isPrimaryUser(user)) {
+showToast('Hanya Developer Utama yang dapat mengaktifkan/menonaktifkan website.', 'error');
+return;
+}
+db.settings.siteActive = db.settings.siteActive === false ? true : false;
+addLog(user.username, 'developer', `${db.settings.siteActive ? 'Mengaktifkan' : 'Menonaktifkan'} akses website.`);
+saveDB(db);
+showToast(db.settings.siteActive ? 'Website DIAKTIFKAN kembali.' : 'Website DINONAKTIFKAN (Mode Maintenance).', db.settings.siteActive ? 'success' : 'warning');
+render();
+}
+function devResetAsset(field) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const defaults = { logoUrl: DEFAULT_LOGO_SVG, siteAvatarUrl: DEFAULT_AVATAR_SVG, qrisUrl: DEFAULT_QRIS_SVG };
+db.settings[field] = defaults[field];
+saveDB(db);
+showToast('Gambar dikembalikan ke default.', 'info');
+render();
+}
+function devAddServer(e) {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const name = (document.getElementById('srv-name').value || '').trim().toUpperCase();
+const basePrice = parseInt(document.getElementById('srv-price').value, 10);
+const description = (document.getElementById('srv-desc').value || '').trim();
+if (!name || isNaN(basePrice) || basePrice < 0) {
+showToast('Nama server dan harga default wajib valid.', 'error');
+return;
+}
+const srv = { id: uid('srv'), name, basePrice, description: description || 'Server NOKOS', createdAt: new Date().toISOString() };
+db.servers.push(srv);
+addLog(user.username, 'developer', `Menambahkan server baru: ${name} (${formatIDR(basePrice)}).`);
+saveDB(db);
+showToast(`Server ${name} ditambahkan.`, 'success');
+render();
+}
+function devDeleteServer(serverId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer' || !isPrimaryUser(user)) {
+showToast('Hanya Developer Utama yang dapat menghapus server.', 'error');
+return;
+}
+const srv = db.servers.find(s => s.id === serverId);
+if (!srv) return;
+openModal(`
+<div class="p-6">
+<h3 class="text-lg font-bold mb-2">Hapus Server?</h3>
+<p class="text-sm text-zinc-500 dark:text-zinc-400 mb-5">Server <strong>${esc(srv.name)}</strong> beserta nomor yang belum dipesan di dalamnya akan dihapus permanen.</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button onclick="confirmDevDeleteServer('${serverId}')" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold">Hapus</button>
+</div>
+</div>
+`);
+}
+function confirmDevDeleteServer(serverId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const srv = db.servers.find(s => s.id === serverId);
+db.servers = db.servers.filter(s => s.id !== serverId);
+db.numbers = db.numbers.filter(n => n.serverId !== serverId);
+if (ui.selectedServerId === serverId && db.servers.length > 0) {
+ui.selectedServerId = db.servers[0].id;
+}
+addLog(user.username, 'developer', `Menghapus server ${srv ? srv.name : serverId}.`);
+saveDB(db);
+closeModal();
+showToast('Server berhasil dihapus.', 'success');
+render();
+}
+function devUpdateServerPrice(serverId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const input = document.getElementById(`srv-edit-price-${serverId}`);
+const newPrice = parseInt(input.value, 10);
+if (isNaN(newPrice) || newPrice < 0) {
+showToast('Harga tidak valid.', 'error');
+return;
+}
+const srv = db.servers.find(s => s.id === serverId);
+if (!srv) return;
+srv.basePrice = newPrice;
+addLog(user.username, 'developer', `Mengatur harga dasar ${srv.name} menjadi ${formatIDR(newPrice)}.`);
+saveDB(db);
+showToast(`Harga dasar ${srv.name} diperbarui.`, 'success');
+render();
+}
+function devAddNumber(e) {
+e.preventDefault();
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const serverId = document.getElementById('num-server').value;
+const code = (document.getElementById('num-code').value || '').trim();
+const rawPhones = (document.getElementById('num-phone').value || '');
+const price = parseInt(document.getElementById('num-price').value, 10);
+const phones = rawPhones
+.split(/[\n,;]+/)
+.map(p => p.trim())
+.filter(p => p.length > 0);
+if (!serverId || !code || phones.length === 0 || isNaN(price) || price < 0) {
+showToast('Lengkapi server, kode, minimal 1 nomor, dan harga.', 'error');
+return;
+}
+phones.forEach(phone => {
+db.numbers.push({ id: uid('num'), serverId, code, phone, price, available: true });
+});
+const srv = db.servers.find(s => s.id === serverId);
+const totalStock = db.numbers.filter(n => n.serverId === serverId && n.code === code && n.available).length;
+addLog(user.username, 'developer', `Menambahkan ${phones.length} nomor NOKOS kode ${code} ke ${srv ? srv.name : serverId} (Total stok: ${totalStock}).`);
+saveDB(db);
+showToast(`${phones.length} nomor ditambahkan ke ${code}. Stok sekarang: ${totalStock}.`, 'success');
+render();
+}
+function devToggleNumber(numId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const n = db.numbers.find(x => x.id === numId);
+if (!n) return;
+n.available = !n.available;
+addLog(user.username, 'developer', `Mengubah status NOKOS ${n.code} menjadi ${n.available ? 'TERSEDIA' : 'HABIS'}.`);
+saveDB(db);
+showToast(`Status ${n.code}: ${n.available ? 'Tersedia' : 'Habis'}.`, 'info');
+render();
+}
+function devUpdateNumberPrice(numId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer') return;
+const el = document.getElementById(`num-price-${numId}`);
+const val = parseInt(el.value, 10);
+const n = db.numbers.find(x => x.id === numId);
+if (!n || isNaN(val) || val < 0) {
+showToast('Harga tidak valid.', 'error');
+return;
+}
+n.price = val;
+addLog(user.username, 'developer', `Mengubah harga NOKOS ${n.code} menjadi ${formatIDR(val)}.`);
+saveDB(db);
+showToast(`Harga ${n.code} disimpan.`, 'success');
+render();
+}
+function devDeleteNumber(numId) {
+const user = getCurrentUser();
+if (!user || user.role !== 'developer' || !isPrimaryUser(user)) {
+showToast('Hanya Developer Utama yang dapat menghapus nomor.', 'error');
+return;
+}
+const n = db.numbers.find(x => x.id === numId);
+db.numbers = db.numbers.filter(x => x.id !== numId);
+addLog(user.username, 'developer', `Menghapus nomor NOKOS ${n ? n.code : numId}.`);
+saveDB(db);
+showToast('Nomor dihapus.', 'info');
+render();
+}
+function devVerifyTopup(trxId, approve) {
+const dev = getCurrentUser();
+if (!dev || dev.role !== 'developer') return;
+const trx = db.transactions.find(t => t.id === trxId);
+if (!trx || trx.status !== 'MENUNGGU VERIFIKASI') return;
+const targetUser = db.users.find(u => u.id === trx.userId);
+if (approve && targetUser) {
+targetUser.balance += trx.amount;
+trx.status = 'BERHASIL';
+addNotification(targetUser.id, 'Top Up Berhasil', `Top Up ${formatIDR(trx.amount)} telah diverifikasi. Saldo Anda sekarang ${formatIDR(targetUser.balance)}.`, 'success');
+addLog(dev.username, 'developer', `Menyetujui Top Up ${formatIDR(trx.amount)} untuk ${targetUser.username}.`);
+showToast(`Top Up ${targetUser.username} disetujui.`, 'success');
+} else {
+trx.status = 'DITOLAK';
+if (targetUser) {
+addNotification(targetUser.id, 'Top Up Ditolak', `Pengajuan Top Up ${formatIDR(trx.amount)} ditolak. Periksa bukti transfer Anda.`, 'error');
+}
+addLog(dev.username, 'developer', `Menolak Top Up ${formatIDR(trx.amount)} untuk ${trx.username}.`);
+showToast('Top Up ditolak.', 'warning');
+}
+saveDB(db);
+render();
+}
+function renderMarqueeBanner() {
+const text = (db.settings.marqueeText || '').trim();
+if (!text) return '';
+return `
+<div class="marquee-wrap w-full overflow-hidden border-b border-zinc-200 dark:border-zinc-800 bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 py-1.5 px-3">
+<div class="marquee-text text-xs font-semibold tracking-wide">${esc(text)}</div>
+</div>
+`;
+}
+function getOnlineUserCount() {
+const activeUsers = db.users.filter(u => u.role === 'user' && !u.blocked).length;
+const loggedIn = getCurrentUser() ? 1 : 0;
+return Math.max(activeUsers, loggedIn);
+}
+function handleForgotPassword() {
+const tgUrl = (db.settings.support?.telegramDev || '').trim();
+const usernameVal = (document.getElementById('login-username')?.value || '').trim();
+if (tgUrl && /^https?:\/\//i.test(tgUrl)) {
+const msg = encodeURIComponent(`Halo Developer, saya lupa sandi akun ${usernameVal ? '@' + usernameVal : 'saya'} di ${db.settings.siteName}. Mohon dibantu reset sandi.`);
+const finalUrl = tgUrl.includes('t.me/') && !tgUrl.includes('?') ? `${tgUrl}?text=${msg}` : tgUrl;
+window.open(finalUrl, '_blank', 'noopener,noreferrer');
+showToast('Mengarahkan ke Telegram Developer untuk reset sandi.', 'info');
+} else {
+openModal(`
+<div class="p-6 text-center space-y-3">
+<div class="w-11 h-11 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto">
+<i data-lucide="send" class="w-5 h-5"></i>
+</div>
+<h3 class="text-base font-bold">Reset Sandi via Telegram Developer</h3>
+<p class="text-xs text-zinc-500">Link Telegram Developer belum diatur. Hubungi pengelola website atau minta Developer Utama mengisi link Telegram di menu <strong>Pengaturan Web</strong>.</p>
+<button onclick="closeModal()" class="w-full h-10 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Tutup</button>
+</div>
+`);
+}
+}
+function devOpenUserPasswordModal(userId) {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer') return;
+const target = db.users.find(u => u.id === userId && u.role === 'user');
+if (!target) return;
+openModal(`
+<form onsubmit="devConfirmResetUserPassword(event, '${userId}')" class="p-6 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">Sandi Akun User</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-1.5 text-xs">
+<div class="flex justify-between"><span class="text-zinc-500">Username</span><span class="font-mono font-bold">@${esc(target.username)}</span></div>
+<div class="flex justify-between items-center">
+<span class="text-zinc-500">Sandi Tersimpan</span>
+<span class="font-mono font-bold">${esc(target.userPasswordView || 'Terenkripsi (ubah di bawah)')}</span>
+</div>
+</div>
+<div>
+<label class="block text-xs font-medium mb-1.5">Ganti Sandi Baru (min. 1 huruf/angka)</label>
+<div class="relative">
+<input id="dev-reset-pw-input" type="password" required placeholder="Masukkan sandi baru" class="w-full h-10 pl-3 pr-10 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+<button type="button" id="dev-reset-eye" onclick="togglePasswordVisibility('dev-reset-pw-input', 'dev-reset-eye')" class="absolute right-0 top-0 h-10 w-10 flex items-center justify-center text-zinc-500">
+<i data-lucide="eye" class="w-4 h-4"></i>
+</button>
+</div>
+</div>
+<div class="flex gap-2">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Simpan Sandi</button>
+</div>
+</form>
+`);
+}
+function devConfirmResetUserPassword(e, userId) {
+e.preventDefault();
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'developer') return;
+const target = db.users.find(u => u.id === userId && u.role === 'user');
+if (!target) return;
+const newPw = document.getElementById('dev-reset-pw-input')?.value || '';
+if (!newPw || newPw.length < 1) {
+showToast('Sandi baru minimal 1 huruf atau angka.', 'error');
+return;
+}
+target.passwordHash = hashCredential(target.username, newPw);
+target.userPasswordView = newPw;
+addNotification(target.id, 'Sandi Akun Diperbarui', 'Sandi akun Anda telah diperbarui oleh Developer.', 'warning');
+addLog(actor.username, 'developer', `Mengganti sandi akun @${target.username}.`);
+saveDB(db);
+closeModal();
+showToast(`Sandi @${target.username} berhasil diperbarui.`, 'success');
+render();
+}
+function devOpenAdjustBalance(userId) {
+const target = db.users.find(u => u.id === userId);
+if (!target) return;
+openModal(`
+<form onsubmit="devConfirmAdjustBalance(event, '${userId}')" class="p-6 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">Atur Saldo User</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<p class="text-sm text-zinc-500 dark:text-zinc-400">Pengguna: <strong class="text-zinc-950 dark:text-white">${esc(target.username)}</strong> • Saldo saat ini: <strong class="text-zinc-950 dark:text-white">${formatIDR(target.balance)}</strong></p>
+<div>
+<label class="block text-xs font-medium mb-1.5">Jenis Penyesuaian</label>
+<select id="adj-type" class="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm">
+<option value="add">Tambah Saldo (+)</option>
+<option value="sub">Kurangi Saldo (-)</option>
+</select>
+</div>
+<div>
+<label class="block text-xs font-medium mb-1.5">Nominal (Rp)</label>
+<input id="adj-amount" type="number" min="1" required placeholder="Contoh: 50000" class="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+</div>
+<div>
+<label class="block text-xs font-medium mb-1.5">Catatan Aktivitas (Wajib)</label>
+<input id="adj-note" type="text" required placeholder="Contoh: Bonus / Koreksi pembayaran" class="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+</div>
+<div class="flex gap-2 pt-2">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Simpan</button>
+</div>
+</form>
+`);
+}
+function devConfirmAdjustBalance(e, userId) {
+e.preventDefault();
+const dev = getCurrentUser();
+if (!dev || dev.role !== 'developer') return;
+const target = db.users.find(u => u.id === userId);
+if (!target) return;
+const type = document.getElementById('adj-type').value;
+const amount = parseInt(document.getElementById('adj-amount').value, 10);
+const note = (document.getElementById('adj-note').value || '').trim();
+if (isNaN(amount) || amount <= 0 || !note) return;
+const delta = type === 'add' ? amount : -Math.min(amount, target.balance);
+target.balance += delta;
+db.transactions.unshift({
+id: uid('trx'),
+userId: target.id,
+username: target.username,
+type: 'ADMIN_ADJUST',
+amount: delta,
+status: 'BERHASIL',
+note: `Admin: ${note}`,
+createdAt: new Date().toISOString()
+});
+addNotification(target.id, 'Saldo Diperbarui', `Saldo disesuaikan ${delta >= 0 ? '+' : ''}${formatIDR(delta)} (${note}).`, 'info');
+addLog(dev.username, 'developer', `Menyesuaikan saldo ${target.username} sebesar ${delta >= 0 ? '+' : ''}${formatIDR(delta)} — ${note}`);
+saveDB(db);
+closeModal();
+showToast('Saldo user berhasil diperbarui.', 'success');
+render();
+}
+// Shared Dev/Owner User Actions
+function toggleBlockUser(userId) {
+const actor = getCurrentUser();
+if (!actor || (actor.role !== 'developer' && actor.role !== 'owner')) return;
+const target = db.users.find(u => u.id === userId && u.role === 'user');
+if (!target) return;
+target.blocked = !target.blocked;
+if (target.blocked) {
+addNotification(target.id, 'Akun Diblokir', 'Akun Anda telah diblokir oleh administrator.', 'error');
+} else {
+addNotification(target.id, 'Akun Dibuka Kembali', 'Blokir akun Anda telah dibuka. Anda dapat bertransaksi kembali.', 'success');
+}
+addLog(actor.username, actor.role, `${target.blocked ? 'Memblokir' : 'Membuka blokir'} akun ${target.username}.`);
+saveDB(db);
+showToast(`${target.username} ${target.blocked ? 'diblokir' : 'dibuka blokirnya'}.`, target.blocked ? 'warning' : 'success');
+render();
+}
+// Owner Actions
+function ownerDeleteUser(userId) {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'owner' || !isPrimaryUser(actor)) {
+showToast('Owner tambahan tidak dapat menghapus akun pengguna.', 'error');
+return;
+}
+const target = db.users.find(u => u.id === userId && u.role === 'user');
+if (!target) return;
+openModal(`
+<div class="p-6">
+<h3 class="text-lg font-bold mb-2">Hapus Akun Pengguna?</h3>
+<p class="text-sm text-zinc-500 dark:text-zinc-400 mb-5">Akun <strong>${esc(target.username)}</strong> akan dihapus secara permanen dari sistem.</p>
+<div class="flex gap-2">
+<button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button onclick="confirmOwnerDeleteUser('${userId}')" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold">Hapus Akun</button>
+</div>
+</div>
+`);
+}
+function confirmOwnerDeleteUser(userId) {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'owner') return;
+const target = db.users.find(u => u.id === userId && u.role === 'user');
+if (!target) return;
+db.users = db.users.filter(u => u.id !== userId);
+addLog(actor.username, 'owner', `Menghapus akun user ${target.username}.`);
+saveDB(db);
+closeModal();
+showToast(`Akun ${target.username} dihapus.`, 'success');
+render();
+}
+function ownerUpdateOrderStatus(orderId, newStatus) {
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'owner') return;
+const order = db.orders.find(o => o.id === orderId);
+if (!order) return;
+order.status = newStatus;
+addLog(actor.username, 'owner', `Mengubah status pesanan ${order.id} (${order.username}) menjadi ${newStatus}.`);
+addNotification(order.userId, 'Status Pesanan Diperbarui', `Pesanan NOKOS ${order.serviceCode} kini berstatus: ${newStatus}.`, 'info');
+saveDB(db);
+showToast(`Status pesanan diubah ke ${newStatus}.`, 'success');
+render();
+}
+function ownerOpenSendOtp(orderId) {
+const order = db.orders.find(o => o.id === orderId);
+if (!order) return;
+openModal(`
+<form onsubmit="ownerSubmitOtp(event, '${orderId}')" class="p-6 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="text-lg font-bold">Kirim Kode OTP</h3>
+<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900"><i data-lucide="x" class="w-4 h-4"></i></button>
+</div>
+<div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5">
+<div class="flex justify-between"><span class="text-zinc-500">User</span><span class="font-semibold">${esc(order.username)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Server / Layanan</span><span class="font-semibold">${esc(order.serverName)} • ${esc(order.serviceCode)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Nomor</span><span class="font-mono font-semibold">${esc(order.phone)}</span></div>
+</div>
+<div>
+<label class="block text-xs font-medium mb-1.5">Kode OTP Valid (dari penyedia resmi)</label>
+<input id="owner-otp-input" type="text" required placeholder="Masukkan kode OTP asli" value="${esc(order.otpCode || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-base font-mono tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+<p class="text-[11px] text-zinc-500 mt-1.5">Kirim hanya OTP sah yang diterima untuk nomor yang valid di atas.</p>
+</div>
+<div class="flex gap-2 pt-1">
+<button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-medium">Batal</button>
+<button type="submit" class="flex-1 py-2.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Kirim OTP</button>
+</div>
+</form>
+`);
+}
+function ownerSubmitOtp(e, orderId) {
+e.preventDefault();
+const actor = getCurrentUser();
+if (!actor || actor.role !== 'owner') return;
+const order = db.orders.find(o => o.id === orderId);
+if (!order) return;
+const code = (document.getElementById('owner-otp-input').value || '').trim();
+if (!code) {
+showToast('Kode OTP tidak boleh kosong.', 'error');
+return;
+}
+order.otpCode = code;
+order.otpSentAt = new Date().toISOString();
+order.status = 'OTP DITERIMA';
+addNotification(order.userId, 'OTP Tersedia!', `Kode OTP untuk NOKOS ${order.serviceCode} (${order.serverName}) sudah tersedia di halaman pesanan.`, 'success');
+addLog(actor.username, 'owner', `Mengirim OTP untuk pesanan ${order.id} (${order.username} • ${order.serviceCode}).`);
+saveDB(db);
+closeModal();
+showToast('OTP berhasil dikirim ke user.', 'success');
+render();
+}
+// Shared UI Bits
+function statusBadge(status) {
+const s = String(status || '').toUpperCase();
+if (s === 'BERHASIL' || s === 'OTP DITERIMA' || s === 'SELESAI' || s === 'TERSEDIA' || s === 'AKTIF' || s.startsWith('STOK ') || s.includes('UTAMA')) {
+return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">${esc(s)}</span>`;
+}
+if (s === 'MENUNGGU OTP' || s === 'MENUNGGU VERIFIKASI' || s === 'TERKONFIRMASI') {
+return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200"><span class="w-1.5 h-1.5 rounded-full bg-zinc-900 dark:bg-zinc-100 animate-pulse-subtle"></span>${esc(s)}</span>`;
+}
+return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-zinc-300 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400">${esc(s)}</span>`;
+}
+function themeButton() {
+const isDark = document.documentElement.classList.contains('dark');
+return `
+<button onclick="toggleTheme()" title="Ganti Mode Gelap/Terang" class="h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">
+<i data-lucide="${isDark ? 'sun' : 'moon'}" class="w-4 h-4"></i>
+</button>
+`;
+}
+// Views
+function renderAuthView() {
+const isLogin = ui.authTab === 'login';
+return `
+<div class="min-h-screen flex flex-col justify-between">
+<div>
+${renderMarqueeBanner()}
+<header class="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<img src="${esc(db.settings.logoUrl)}" alt="Logo" class="w-9 h-9 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800" />
+<span class="font-extrabold tracking-tight text-base sm:text-lg">${esc(db.settings.siteName)}</span>
+</div>
+${themeButton()}
+</header>
+</div>
+<main class="flex-1 flex items-center justify-center px-4 py-8">
+<div class="w-full max-w-md">
+<div class="text-center mb-8">
+<img src="${esc(db.settings.siteAvatarUrl)}" alt="${esc(db.settings.siteName)}" class="w-16 h-16 rounded-2xl object-cover mx-auto mb-4 border border-zinc-200 dark:border-zinc-800 shadow-sm" />
+<h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${esc(db.settings.siteName)}</h1>
+<p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5">${esc(db.settings.tagline || 'Platform NOKOS & OTP Instan')}</p>
+</div>
+${db.settings.siteActive === false ? `
+<div class="mb-4 p-4 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-graphite text-center">
+<div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider mb-1">
+<i data-lucide="alert-triangle" class="w-4 h-4"></i>
+<span>Website Sedang Nonaktif</span>
+</div>
+<p class="text-xs text-zinc-500 dark:text-zinc-400">${esc(db.settings.maintenanceMessage || 'Website sedang dalam pemeliharaan sementara.')}</p>
+</div>
+` : ''}
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-7 shadow-sm">
+<div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 mb-6">
+<button onclick="ui.authTab='login'; render();" class="py-2 rounded-lg text-sm font-semibold transition ${isLogin ? 'bg-white dark:bg-zinc-950 shadow-sm text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'}">Masuk</button>
+<button onclick="ui.authTab='register'; render();" class="py-2 rounded-lg text-sm font-semibold transition ${!isLogin ? 'bg-white dark:bg-zinc-950 shadow-sm text-zinc-950 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'}">Daftar</button>
+</div>
+${isLogin ? `
+<form onsubmit="handlePublicLogin(event)" class="space-y-4">
+<div>
+<label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Username</label>
+<input id="login-username" type="text" autocomplete="username" required placeholder="Masukkan username" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Password</label>
+<div class="relative">
+<input id="login-password" type="password" autocomplete="current-password" required placeholder="Masukkan password" class="w-full h-11 pl-3.5 pr-11 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+<button type="button" id="login-eye-btn" onclick="togglePasswordVisibility('login-password', 'login-eye-btn')" class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-zinc-500 hover:text-zinc-950 dark:hover:text-white" aria-label="Tampilkan password">
+<i data-lucide="eye" class="w-4 h-4"></i>
+</button>
+</div>
+</div>
+<div class="flex justify-end -mt-1">
+<button type="button" onclick="handleForgotPassword()" class="text-xs font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-white underline">Lupa sandi? Hubungi Developer</button>
+</div>
+<button type="submit" class="w-full h-11 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold text-sm hover:opacity-90 transition flex items-center justify-center gap-2">
+<span>Masuk Sekarang</span>
+<i data-lucide="arrow-right" class="w-4 h-4"></i>
+</button>
+</form>
+` : `
+<form onsubmit="handleRegister(event)" class="space-y-4">
+<div>
+<label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Nama Lengkap / Panggilan</label>
+<input id="reg-name" type="text" required placeholder="Contoh: Raka Pratama" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Username</label>
+<input id="reg-username" type="text" required placeholder="Minimal 3 karakter" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Password (minimal 1 huruf atau angka)</label>
+<div class="relative">
+<input id="reg-password" type="password" required placeholder="Buat password" class="w-full h-11 pl-3.5 pr-11 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+<button type="button" id="reg-eye-btn" onclick="togglePasswordVisibility('reg-password', 'reg-eye-btn')" class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-zinc-500 hover:text-zinc-950 dark:hover:text-white" aria-label="Tampilkan password">
+<i data-lucide="eye" class="w-4 h-4"></i>
+</button>
+</div>
+</div>
+<button type="submit" class="w-full h-11 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold text-sm hover:opacity-90 transition flex items-center justify-center gap-2">
+<span>Buat Akun</span>
+<i data-lucide="user-plus" class="w-4 h-4"></i>
+</button>
+</form>
+`}
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-6 text-center">
+<div class="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/60 dark:bg-graphite/60">
+<div class="text-xs font-bold">QRIS</div>
+<div class="text-[11px] text-zinc-500 mt-0.5">Top Up Saldo</div>
+</div>
+<div class="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/60 dark:bg-graphite/60">
+<div class="text-xs font-bold">${db.servers.length} Server</div>
+<div class="text-[11px] text-zinc-500 mt-0.5">Siap Dipilih</div>
+</div>
+<div class="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/60 dark:bg-graphite/60">
+<div class="text-xs font-bold">Privasi</div>
+<div class="text-[11px] text-zinc-500 mt-0.5">Nomor Terkunci</div>
+</div>
+<div class="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/60 dark:bg-graphite/60">
+<div class="text-xs font-bold flex items-center justify-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<span>${getOnlineUserCount()}</span>
+</div>
+<div class="text-[11px] text-zinc-500 mt-0.5">Pengguna Online</div>
+</div>
+</div>
+</div>
+</main>
+<footer class="py-5 text-center text-xs text-zinc-400 dark:text-zinc-600 select-none">
+<span>&copy; ${new Date().getFullYear()} ${esc(db.settings.siteName)}</span>
+<span class="mx-2">•</span>
+<span onclick="handleSecretTrigger()" class="cursor-default">v1.0</span>
+</footer>
+</div>
+`;
+}
+// Hidden Developer Login Page (only reachable via #/dev-portal or 5x tap on version label)
+function renderDevLoginView() {
+return `
+<div class="min-h-screen flex flex-col justify-between bg-obsidian text-zinc-50">
+<header class="w-full max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+<button onclick="window.location.hash=''; syncRouteFromAuth(); render();" class="inline-flex items-center gap-2 text-xs text-zinc-400 hover:text-white transition">
+<i data-lucide="arrow-left" class="w-4 h-4"></i>
+<span>Kembali</span>
+</button>
+<span class="font-mono text-[11px] tracking-widest text-zinc-500">RESTRICTED ACCESS</span>
+</header>
+<main class="flex-1 flex items-center justify-center px-4 py-8">
+<div class="w-full max-w-sm bg-graphite border border-zinc-800 rounded-2xl p-6 shadow-2xl">
+<div class="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-5">
+<i data-lucide="shield-lock" class="w-5 h-5"></i>
+</div>
+<h1 class="text-xl font-bold tracking-tight mb-1">Portal Khusus</h1>
+<p class="text-xs text-zinc-400 mb-6">Autentikasi diperlukan untuk melanjutkan.</p>
+<form onsubmit="handleDeveloperLogin(event)" class="space-y-4">
+<div>
+<label class="block text-xs font-medium text-zinc-400 mb-1.5">Username</label>
+<input id="dev-username" type="text" autocomplete="off" required class="w-full h-11 px-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-400 mb-1.5">Password</label>
+<div class="relative">
+<input id="dev-password" type="password" autocomplete="off" required class="w-full h-11 pl-3.5 pr-11 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:ring-2 focus:ring-white" />
+<button type="button" id="dev-eye-btn" onclick="togglePasswordVisibility('dev-password', 'dev-eye-btn')" class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-zinc-400 hover:text-white">
+<i data-lucide="eye" class="w-4 h-4"></i>
+</button>
+</div>
+</div>
+<button type="submit" class="w-full h-11 rounded-xl bg-white text-zinc-950 font-semibold text-sm hover:opacity-90 transition">Verifikasi</button>
+</form>
+</div>
+</main>
+<div class="h-10"></div>
+</div>
+`;
+}
+// Shared App Shell
+function renderAppShell(user, navItems, activeKey, onSwitchFnName, contentHtml, extraBottomHtml = '') {
+const unread = getUnreadCount(user.id);
+const userNotifs = db.notifications.filter(n => n.userId === user.id).slice(0, 20);
+const roleBadge = user.role === 'developer' ? 'DEV' : user.role === 'owner' ? 'OWNER' : 'USER';
+return `
+<div class="min-h-screen flex flex-col lg:flex-row">
+<!-- Desktop Sidebar -->
+<aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-graphite sticky top-0 h-screen">
+<div class="h-16 px-5 flex items-center gap-3 border-b border-zinc-200 dark:border-zinc-800">
+<img src="${esc(db.settings.logoUrl)}" alt="Logo" class="w-8 h-8 rounded-lg object-cover border border-zinc-200 dark:border-zinc-800" />
+<div class="min-w-0">
+<div class="font-extrabold text-sm tracking-tight truncate">${esc(db.settings.siteName)}</div>
+<div class="text-[10px] font-mono text-zinc-500">${roleBadge} PANEL</div>
+</div>
+</div>
+<nav class="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-thin">
+${navItems.map(item => `
+<button onclick="${onSwitchFnName}('${item.key}')" class="w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-sm font-medium transition ${activeKey === item.key ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'}">
+<i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+<span class="truncate">${esc(item.label)}</span>
+${item.badge ? `<span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold ${activeKey === item.key ? 'bg-white/20 text-white dark:bg-black/15 dark:text-zinc-950' : 'bg-zinc-200 dark:bg-zinc-800'}">${item.badge}</span>` : ''}
+</button>
+`).join('')}
+</nav>
+<div class="p-3 border-t border-zinc-200 dark:border-zinc-800">
+<div class="flex items-center gap-3 px-2 py-2 mb-2">
+<img src="${esc(user.avatarUrl || db.settings.siteAvatarUrl)}" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-zinc-200 dark:border-zinc-800" />
+<div class="min-w-0 flex-1">
+<div class="text-sm font-semibold truncate">${esc(user.displayName || user.username)}</div>
+<div class="text-[11px] font-mono text-zinc-500 truncate">@${esc(user.username)}</div>
+</div>
+</div>
+<button onclick="handleLogout()" class="w-full h-10 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center gap-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">
+<i data-lucide="log-out" class="w-4 h-4"></i>
+<span>Logout</span>
+</button>
+</div>
+</aside>
+<!-- Main Column -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- Top Header -->
+<header class="sticky top-0 z-30 h-16 px-4 sm:px-6 border-b border-zinc-200 dark:border-zinc-800 bg-white/85 dark:bg-graphite/85 glass-bar flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img src="${esc(db.settings.logoUrl)}" alt="Logo" class="lg:hidden w-8 h-8 rounded-lg object-cover border border-zinc-200 dark:border-zinc-800 shrink-0" />
+<div class="min-w-0">
+<div class="font-bold text-sm sm:text-base truncate">${esc(navItems.find(i => i.key === activeKey)?.label || db.settings.siteName)}</div>
+<div class="text-[11px] text-zinc-500 lg:hidden truncate">${esc(db.settings.siteName)}</div>
+</div>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+${user.role === 'user' ? `
+<button onclick="ui.userTab='topup'; render();" class="hidden sm:inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 transition">
+<i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+<span class="font-mono">${formatIDR(user.balance)}</span>
+</button>
+` : ''}
+<div class="relative">
+<button onclick="ui.notifOpen = !ui.notifOpen; render();" class="relative h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" aria-label="Notifikasi">
+<i data-lucide="bell" class="w-4 h-4"></i>
+${unread > 0 ? `<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-[10px] font-bold flex items-center justify-center">${unread}</span>` : ''}
+</button>
+${ui.notifOpen ? `
+<div class="absolute right-0 mt-2 w-80 max-w-[88vw] rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden z-50">
+<div class="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+<span class="text-sm font-bold">Notifikasi</span>
+${unread > 0 ? `<button onclick="markAllNotifRead()" class="text-xs font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-white">Tandai dibaca</button>` : ''}
+</div>
+<div class="max-h-72 overflow-y-auto scrollbar-thin divide-y divide-zinc-100 dark:divide-zinc-900">
+${userNotifs.length === 0 ? `<div class="p-6 text-center text-xs text-zinc-500">Belum ada notifikasi.</div>` : userNotifs.map(n => `
+<div class="p-3.5 ${n.read ? 'opacity-65' : 'bg-zinc-50 dark:bg-zinc-900/60'}">
+<div class="flex items-center justify-between gap-2 mb-0.5">
+<span class="text-xs font-bold">${esc(n.title)}</span>
+<span class="text-[10px] text-zinc-400 shrink-0">${formatDate(n.createdAt).split(',')[0]}</span>
+</div>
+<p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">${esc(n.message)}</p>
+</div>
+`).join('')}
+</div>
+</div>
+` : ''}
+</div>
+${themeButton()}
+<button onclick="handleLogout()" class="lg:hidden h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Logout">
+<i data-lucide="log-out" class="w-4 h-4"></i>
+</button>
+<button onclick="ui.mobileMenuOpen = !ui.mobileMenuOpen; ui.notifOpen = false; render();" class="h-10 w-10 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" aria-label="Menu" title="Semua Menu">
+<i data-lucide="${ui.mobileMenuOpen ? 'x' : 'menu'}" class="w-5 h-5"></i>
+</button>
+</div>
+</header>
+<!-- Slide-over Drawer Menu (from 3-line icon) -->
+${ui.mobileMenuOpen ? `
+<div onclick="ui.mobileMenuOpen = false; render();" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+<div onclick="event.stopPropagation()" class="w-72 max-w-[85vw] h-full bg-white dark:bg-graphite border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col animate-slide-up">
+<div class="h-16 px-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+<span class="font-extrabold text-sm tracking-tight">Menu Navigasi</span>
+<button onclick="ui.mobileMenuOpen = false; render();" class="h-9 w-9 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center">
+<i data-lucide="x" class="w-4 h-4"></i>
+</button>
+</div>
+<div class="p-4 border-b border-zinc-100 dark:border-zinc-900 flex items-center gap-3">
+<img src="${esc(user.avatarUrl || db.settings.siteAvatarUrl)}" alt="Avatar" class="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-800" />
+<div class="min-w-0">
+<div class="text-sm font-bold truncate">${esc(user.displayName || user.username)}</div>
+<div class="text-[11px] font-mono text-zinc-500 truncate">@${esc(user.username)} • ${roleBadge}</div>
+</div>
+</div>
+<div class="flex-1 p-3 space-y-1 overflow-y-auto scrollbar-thin">
+${navItems.map(item => `
+<button onclick="ui.mobileMenuOpen = false; ${onSwitchFnName}('${item.key}');" class="w-full h-11 px-3.5 rounded-xl flex items-center gap-3 text-sm font-medium transition ${activeKey === item.key ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white'}">
+<i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+<span class="truncate">${esc(item.label)}</span>
+${item.badge ? `<span class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold ${activeKey === item.key ? 'bg-white/20 text-white dark:bg-black/15 dark:text-zinc-950' : 'bg-zinc-200 dark:bg-zinc-800'}">${item.badge}</span>` : ''}
+</button>
+`).join('')}
+</div>
+<div class="p-3 border-t border-zinc-200 dark:border-zinc-800">
+<button onclick="handleLogout()" class="w-full h-11 rounded-xl border border-zinc-200 dark:border-zinc-800 flex items-center justify-center gap-2 text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-900">
+<i data-lucide="log-out" class="w-4 h-4"></i>
+<span>Logout</span>
+</button>
+</div>
+</div>
+</div>
+` : ''}
+${renderMarqueeBanner()}
+<!-- Page Content -->
+<main class="flex-1 p-4 sm:p-6 pb-10 lg:pb-8 max-w-6xl w-full mx-auto">
+${contentHtml}
+</main>
+</div>
+${extraBottomHtml}
+</div>
+`;
+}
+// ==================== USER DASHBOARD ====================
+function switchUserTab(tab) {
+ui.userTab = tab;
+ui.notifOpen = false;
+render();
+}
+function renderUserDashboard(user) {
+const myOrders = db.orders.filter(o => o.userId === user.id);
+const myTrx = db.transactions.filter(t => t.userId === user.id);
+const pendingOtpCount = myOrders.filter(o => o.status === 'MENUNGGU OTP' || o.status === 'TERKONFIRMASI').length;
+const navItems = [
+{ key: 'overview', label: 'Dashboard', short: 'Home', icon: 'layout-grid' },
+{ key: 'nokos', label: 'Menu NOKOS', short: 'NOKOS', icon: 'smartphone' },
+{ key: 'premium', label: 'Aplikasi Premium', short: 'Premium', icon: 'crown' },
+{ key: 'games', label: 'Top Up Game', short: 'Game', icon: 'gamepad-2' },
+{ key: 'apps', label: 'Beli Aplikasi', short: 'APK', icon: 'download' },
+{ key: 'orders', label: 'Riwayat Pesanan', short: 'Pesanan', icon: 'package', badge: pendingOtpCount || '' },
+{ key: 'topup', label: 'Top Up Saldo', short: 'Top Up', icon: 'qr-code' },
+{ key: 'transactions', label: 'Riwayat Transaksi', short: 'Transaksi', icon: 'receipt' },
+{ key: 'support', label: 'Support', short: 'Support', icon: 'headset' },
+{ key: 'profile', label: 'Profil Saya', short: 'Profil', icon: 'user' }
+];
+let content = '';
+if (ui.userTab === 'overview') {
+const otpDoneCount = myOrders.filter(o => o.status === 'OTP DITERIMA' || o.status === 'SELESAI').length;
+content = `
+<div class="space-y-6 animate-slide-up">
+<!-- Hero Balance Card -->
+<div class="rounded-2xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-sm">
+<div class="flex items-center gap-4">
+<img src="${esc(user.avatarUrl || db.settings.siteAvatarUrl)}" alt="Profil" class="w-14 h-14 rounded-2xl object-cover border border-white/20 dark:border-black/15" />
+<div>
+<div class="text-xs opacity-70 font-medium">Saldo Akun • @${esc(user.username)}</div>
+<div class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight mt-0.5">${formatIDR(user.balance)}</div>
+</div>
+</div>
+<div class="flex gap-2.5">
+<button onclick="switchUserTab('topup')" class="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2">
+<i data-lucide="plus" class="w-4 h-4"></i>
+<span>Top Up</span>
+</button>
+<button onclick="switchUserTab('nokos')" class="flex-1 sm:flex-none h-11 px-5 rounded-xl border border-white/25 dark:border-black/20 text-sm font-semibold hover:bg-white/10 dark:hover:bg-black/5 transition flex items-center justify-center gap-2">
+<i data-lucide="shopping-bag" class="w-4 h-4"></i>
+<span>Beli NOKOS</span>
+</button>
+</div>
+</div>
+<!-- Stats -->
+<div class="grid grid-cols-3 gap-3 sm:gap-4">
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500 font-medium">Total NOKOS</div>
+<div class="text-2xl font-extrabold mt-1 font-mono">${myOrders.length}</div>
+</div>
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500 font-medium">Menunggu OTP</div>
+<div class="text-2xl font-extrabold mt-1 font-mono">${pendingOtpCount}</div>
+</div>
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500 font-medium">OTP Diterima</div>
+<div class="text-2xl font-extrabold mt-1 font-mono">${otpDoneCount}</div>
+</div>
+</div>
+<!-- Recent Orders -->
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+<div class="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+<h2 class="font-bold text-sm sm:text-base">Pembelian NOKOS Terbaru</h2>
+<button onclick="switchUserTab('orders')" class="text-xs font-semibold text-zinc-500 hover:text-zinc-950 dark:hover:text-white">Lihat semua</button>
+</div>
+${myOrders.length === 0 ? `
+<div class="p-8 text-center">
+<p class="text-sm text-zinc-500 mb-3">Belum ada pesanan NOKOS.</p>
+<button onclick="switchUserTab('nokos')" class="h-10 px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Pilih Server NOKOS</button>
+</div>
+` : `
+<div class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${myOrders.slice(0, 4).map(o => `
+<div onclick="ui.activeOrderId='${o.id}'; switchUserTab('orders');" class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 cursor-pointer transition">
+<div class="min-w-0">
+<div class="font-semibold text-sm">${esc(o.serverName)} • <span class="font-mono">${esc(o.serviceCode)}</span></div>
+<div class="text-xs text-zinc-500 mt-0.5">${formatDate(o.createdAt)}</div>
+</div>
+<div class="text-right shrink-0 space-y-1">
+<div>${statusBadge(o.status)}</div>
+<div class="text-xs font-mono text-zinc-500">${formatIDR(o.price)}</div>
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.userTab === 'nokos') {
+const activeServer = db.servers.find(s => s.id === ui.selectedServerId) || db.servers[0];
+const rawItems = activeServer ? db.numbers.filter(n => n.serverId === activeServer.id) : [];
+// Group by service code so multiple numbers automatically show "Stok: N"
+const groupedMap = new Map();
+rawItems.forEach(n => {
+const key = n.code;
+if (!groupedMap.has(key)) {
+groupedMap.set(key, { code: n.code, price: n.price, stock: 0, total: 0, firstAvailableId: null });
+}
+const g = groupedMap.get(key);
+g.total += 1;
+if (n.available) {
+g.stock += 1;
+if (!g.firstAvailableId) {
+g.firstAvailableId = n.id;
+g.price = n.price;
+}
+}
+});
+const groupedItems = Array.from(groupedMap.values());
+content = `
+<div class="space-y-5 animate-slide-up">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Menu NOKOS</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Nomor telepon hanya tampil setelah pembayaran berhasil menggunakan saldo.</p>
+</div>
+<div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-graphite text-xs font-semibold">
+<span class="text-zinc-500">Saldo:</span>
+<span class="font-mono">${formatIDR(user.balance)}</span>
+</div>
+</div>
+<!-- Server Tabs -->
+<div class="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+${db.servers.map(s => {
+const srvStock = db.numbers.filter(n => n.serverId === s.id && n.available).length;
+return `
+<button onclick="ui.selectedServerId='${s.id}'; render();" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold border transition flex items-center gap-2 ${activeServer && activeServer.id === s.id ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white' : 'bg-white dark:bg-graphite border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400'}">
+<span>${esc(s.name)}</span>
+<span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${activeServer && activeServer.id === s.id ? 'bg-white/20 text-white dark:bg-black/15 dark:text-zinc-950' : 'bg-zinc-100 dark:bg-zinc-800'}">Stok ${srvStock}</span>
+</button>
+`;
+}).join('')}
+</div>
+${activeServer ? `
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+${groupedItems.length === 0 ? `
+<div class="sm:col-span-2 lg:col-span-3 p-10 text-center rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-500">
+Belum ada layanan NOKOS di ${esc(activeServer.name)}.
+</div>
+` : groupedItems.map(g => `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-4">
+<div>
+<div class="flex items-center justify-between gap-2 mb-2">
+<span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">${esc(activeServer.name)}</span>
+${statusBadge(g.stock > 0 ? `STOK ${g.stock}` : 'HABIS')}
+</div>
+<div class="text-2xl font-extrabold font-mono tracking-tight">${esc(g.code)}</div>
+<div class="text-xs text-zinc-500 mt-1 flex items-center gap-1.5">
+<i data-lucide="lock" class="w-3 h-3"></i>
+<span>Nomor disembunyikan sebelum bayar</span>
+</div>
+</div>
+<div class="pt-3 border-t border-zinc-100 dark:border-zinc-900 flex items-center justify-between gap-3">
+<div>
+<div class="text-[10px] text-zinc-500 uppercase">Harga</div>
+<div class="text-base font-extrabold font-mono">${formatIDR(g.price)}</div>
+</div>
+<button onclick="buyNokos('${g.firstAvailableId || ''}')" ${g.stock === 0 ? 'disabled' : ''} class="h-10 px-5 rounded-xl text-sm font-semibold transition ${g.stock > 0 ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 hover:opacity-90' : 'bg-zinc-200 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-600 cursor-not-allowed'}">
+${g.stock > 0 ? 'BELI' : 'HABIS'}
+</button>
+</div>
+</div>
+`).join('')}
+</div>
+` : `<div class="p-10 text-center text-sm text-zinc-500">Belum ada server tersedia.</div>`}
+</div>
+`;
+} else if (ui.userTab === 'premium') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Aplikasi Premium</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Langganan aplikasi populer. Pesanan yang sudah dibayar tidak dapat dibatalkan.</p>
+</div>
+<div class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-graphite text-xs font-mono font-bold">Saldo: ${formatIDR(user.balance)}</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+${db.premiumApps.map(p => `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-4">
+<div class="flex items-start gap-3.5">
+<img src="${esc(p.imageUrl)}" class="w-12 h-12 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0" />
+<div class="min-w-0">
+<div class="font-bold text-sm leading-snug">${esc(p.name)}</div>
+<div class="text-[11px] font-semibold text-zinc-500 mt-0.5">${esc(p.duration)}</div>
+<p class="text-xs text-zinc-500 mt-1 line-clamp-2">${esc(p.description || '')}</p>
+</div>
+</div>
+<div class="pt-3 border-t border-zinc-100 dark:border-zinc-900 flex items-center justify-between gap-3">
+<div class="font-mono font-extrabold text-base">${formatIDR(p.price)}</div>
+<button onclick="buyPremiumApp('${p.id}')" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold hover:opacity-90">BELI</button>
+</div>
+</div>
+`).join('')}
+</div>
+</div>
+`;
+} else if (ui.userTab === 'games') {
+const activeGame = db.games.find(g => g.id === ui.selectedGameId) || db.games[0];
+content = `
+<div class="space-y-5 animate-slide-up">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Top Up Game Terpopuler</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Masukkan User ID dengan benar. Top Up Game tidak dapat dibatalkan.</p>
+</div>
+<div class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-graphite text-xs font-mono font-bold">Saldo: ${formatIDR(user.balance)}</div>
+</div>
+<div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+${db.games.map(g => `
+<button onclick="ui.selectedGameId='${g.id}'; render();" class="p-3 rounded-2xl border flex flex-col items-center gap-2 text-center transition ${activeGame && activeGame.id === g.id ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white' : 'bg-white dark:bg-graphite border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'}">
+<img src="${esc(g.imageUrl)}" class="w-10 h-10 rounded-xl object-cover" />
+<span class="text-[11px] font-bold leading-tight">${esc(g.name)}</span>
+</button>
+`).join('')}
+</div>
+${activeGame ? `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-4">
+<div class="font-bold text-sm">1. Masukkan ID Akun ${esc(activeGame.name)}</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<input id="game-uid-input" type="text" placeholder="Masukkan User ID" class="h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-mono" />
+${activeGame.requiresZone ? `<input id="game-zone-input" type="text" placeholder="Zone ID / Server" class="h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-mono" />` : `<div class="hidden sm:flex items-center text-xs text-zinc-500">Game ini tidak memerlukan Zone ID.</div>`}
+</div>
+<div class="font-bold text-sm pt-2">2. Pilih Nominal Top Up</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+${activeGame.packages.map(pkg => `
+<button onclick="buyGameTopup('${activeGame.id}', '${pkg.id}')" class="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 hover:border-zinc-950 dark:hover:border-white text-left transition flex flex-col justify-between gap-2">
+<div class="font-bold text-sm">${esc(pkg.label)}</div>
+<div class="font-mono font-extrabold text-sm">${formatIDR(pkg.price)}</div>
+</button>
+`).join('')}
+</div>
+</div>
+` : ''}
+</div>
+`;
+} else if (ui.userTab === 'apps') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Beli Aplikasi</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Link aplikasi otomatis muncul setelah pembelian berhasil. Tidak dapat dibatalkan.</p>
+</div>
+<div class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-graphite text-xs font-mono font-bold">Saldo: ${formatIDR(user.balance)}</div>
+</div>
+${db.storeApps.length === 0 ? `<div class="p-10 text-center rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-500">Belum ada aplikasi tersedia.</div>` : `
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+${db.storeApps.map(a => `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-4">
+<div class="space-y-3">
+<img src="${esc(a.imageUrl)}" class="w-full h-36 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800" />
+<div>
+<div class="font-extrabold text-base">${esc(a.name)}</div>
+<p class="text-xs text-zinc-500 mt-1">${esc(a.description || 'Link terbuka otomatis setelah dibeli.')}</p>
+</div>
+<div class="text-[11px] text-zinc-500 flex items-center gap-1.5">
+<i data-lucide="lock" class="w-3 h-3"></i>
+<span>Link aplikasi terbuka setelah bayar</span>
+</div>
+</div>
+<div class="pt-3 border-t border-zinc-100 dark:border-zinc-900 flex items-center justify-between gap-3">
+<div class="font-mono font-extrabold text-base">${formatIDR(a.price)}</div>
+<button onclick="buyStoreApp('${a.id}')" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold hover:opacity-90">BELI</button>
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+`;
+} else if (ui.userTab === 'orders') {
+const activeOrder = myOrders.find(o => o.id === ui.activeOrderId) || myOrders[0] || null;
+content = `
+<div class="space-y-5 animate-slide-up">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Pesanan &amp; OTP</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Kode OTP hanya tampil setelah tersedia secara sah dari penyedia/Owner.</p>
+</div>
+${activeOrder ? `
+<div class="p-5 sm:p-6 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-5">
+<div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-900 pb-4">
+<div>
+<div class="text-[11px] font-mono text-zinc-500">${esc(activeOrder.id)}</div>
+<h2 class="text-lg font-extrabold mt-0.5">${esc(activeOrder.serverName)} • <span class="font-mono">${esc(activeOrder.serviceCode)}</span></h2>
+</div>
+${statusBadge(activeOrder.status)}
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- OTP Display Box -->
+<div class="p-5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-3">
+${activeOrder.category === 'APP' ? `
+<div class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Link Aplikasi Anda</div>
+<div class="p-3 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono break-all">${esc(activeOrder.downloadUrl || '-')}</div>
+<div class="flex flex-wrap gap-2">
+<a href="${esc(activeOrder.downloadUrl || '#')}" target="_blank" rel="noopener noreferrer" class="h-9 px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold inline-flex items-center gap-1.5">
+<i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+<span>Buka Link</span>
+</a>
+<button onclick="copyText('${esc(activeOrder.downloadUrl || '')}', 'Link Aplikasi')" class="h-9 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5">
+<i data-lucide="copy" class="w-3.5 h-3.5"></i>
+<span>Salin Link</span>
+</button>
+</div>
+${activeOrder.receiptImageUrl ? `
+<div class="mt-2 pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2">
+<div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Foto / Bukti Transaksi dari Developer</div>
+<img onclick="openImagePreviewModal('Foto Transaksi', '${esc(activeOrder.receiptImageUrl)}')" src="${esc(activeOrder.receiptImageUrl)}" alt="Foto Transaksi" class="w-full max-w-[220px] rounded-xl border border-zinc-200 dark:border-zinc-800 cursor-pointer hover:opacity-90" />
+</div>
+` : ''}
+<div class="text-[11px] text-zinc-500">Pembelian aplikasi tidak dapat dibatalkan.</div>
+` : (activeOrder.category === 'PREMIUM' || activeOrder.category === 'GAME') ? `
+<div class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">${activeOrder.category === 'GAME' ? 'Status Top Up Game' : 'Status Aplikasi Premium'}</div>
+<div class="text-sm font-bold">${esc(activeOrder.status)}</div>
+<div class="text-xs text-zinc-500">${esc(activeOrder.phone || '')}</div>
+<div class="text-[11px] text-zinc-500">Pesanan ${activeOrder.category === 'GAME' ? 'Top Up Game' : 'Aplikasi Premium'} tidak dapat dibatalkan.</div>
+` : `
+<div class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Kode OTP</div>
+${activeOrder.otpCode ? `
+<div class="flex items-center justify-between gap-3">
+<div class="text-3xl font-extrabold font-mono tracking-widest">${esc(activeOrder.otpCode)}</div>
+<button onclick="copyText('${esc(activeOrder.otpCode)}', 'Kode OTP')" class="h-10 px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold flex items-center gap-1.5 shrink-0">
+<i data-lucide="copy" class="w-3.5 h-3.5"></i>
+<span>Salin OTP</span>
+</button>
+</div>
+<div class="text-[11px] text-zinc-500">Diterima: ${formatDate(activeOrder.otpSentAt)}</div>
+` : `
+${activeOrder.status === 'DIBATALKAN' ? `
+<div class="py-2 text-sm font-bold text-zinc-500">Pesanan Dibatalkan — Saldo telah di-refund</div>
+` : `
+<div class="py-2 flex items-center gap-2.5 text-zinc-600 dark:text-zinc-300">
+<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
+<span class="font-mono font-bold text-sm tracking-wide">MENUNGGU OTP</span>
+</div>
+<div class="text-[11px] text-zinc-500">OTP belum masuk? Anda dapat membatalkan pesanan untuk pengembalian saldo otomatis.</div>
+${(activeOrder.status === 'MENUNGGU OTP' || activeOrder.status === 'TERKONFIRMASI') ? `
+<button onclick="cancelUserOrder('${activeOrder.id}')" class="mt-1 h-9 px-4 rounded-xl border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-950/30 transition w-fit">
+Batalkan Pesanan &amp; Refund Saldo
+</button>
+` : ''}
+`}
+`}
+`}
+</div>
+<!-- Order Summary -->
+<div class="p-5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2 text-sm">
+<div class="flex justify-between"><span class="text-zinc-500">Harga Dibayar</span><span class="font-mono font-semibold">${formatIDR(activeOrder.price)}</span></div>
+<div class="flex justify-between"><span class="text-zinc-500">Waktu Pesan</span><span class="text-xs">${formatDate(activeOrder.createdAt)}</span></div>
+<div class="flex justify-between items-center pt-2 border-t border-zinc-200 dark:border-zinc-800">
+<span class="text-zinc-500">Nomor NOKOS</span>
+<button onclick="copyText('${esc(activeOrder.phone)}', 'Nomor NOKOS')" class="inline-flex items-center gap-1.5 text-xs font-mono font-bold hover:underline">
+<span>${esc(activeOrder.phone)}</span>
+<i data-lucide="copy" class="w-3.5 h-3.5"></i>
+</button>
+</div>
+</div>
+</div>
+</div>
+` : `
+<div class="p-10 text-center rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<i data-lucide="package" class="w-8 h-8 mx-auto text-zinc-400 mb-3"></i>
+<p class="text-sm text-zinc-500 mb-4">Anda belum memiliki pesanan NOKOS.</p>
+<button onclick="switchUserTab('nokos')" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Beli NOKOS Sekarang</button>
+</div>
+`}
+<!-- History List -->
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+<div class="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 font-bold text-sm">Riwayat Pembelian NOKOS</div>
+${myOrders.length === 0 ? `<div class="p-6 text-center text-xs text-zinc-500">Belum ada riwayat.</div>` : `
+<div class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${myOrders.map(o => `
+<div onclick="ui.activeOrderId='${o.id}'; render();" class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition ${activeOrder && activeOrder.id === o.id ? 'bg-zinc-100/80 dark:bg-zinc-900' : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/50'}">
+<div>
+<div class="text-sm font-semibold">${esc(o.serverName)} • <span class="font-mono">${esc(o.serviceCode)}</span></div>
+<div class="text-xs font-mono text-zinc-500 mt-0.5">${esc(o.phone)} • ${formatDate(o.createdAt)}</div>
+</div>
+<div class="flex items-center gap-3">
+${o.otpCode ? `<span class="px-2.5 py-1 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-mono text-xs font-bold">${esc(o.otpCode)}</span>` : ''}
+${statusBadge(o.status)}
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.userTab === 'topup') {
+const presets = [10000, 25000, 50000, 100000];
+content = `
+<div class="space-y-5 animate-slide-up max-w-2xl">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Top Up Saldo (QRIS)</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Scan QRIS di bawah, lakukan pembayaran, lalu kirim pengajuan verifikasi. Saldo bertambah setelah pembayaran diverifikasi.</p>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col items-center">
+<img src="${esc(db.settings.qrisUrl)}" alt="QRIS Top Up" class="w-full max-w-[240px] rounded-xl border border-zinc-200 dark:border-zinc-800 object-contain bg-white" />
+<p class="text-[11px] text-zinc-500 mt-3 text-center">Pastikan nominal transfer sesuai dengan jumlah Top Up yang diajukan.</p>
+</div>
+<form onsubmit="submitTopup(event)" class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-4">
+<div class="space-y-4">
+<div>
+<label class="block text-xs font-semibold text-zinc-500 mb-2">Pilih Nominal Cepat</label>
+<div class="grid grid-cols-2 gap-2">
+${presets.map(p => `
+<button type="button" onclick="ui.topupPreset=${p}; document.getElementById('topup-amount').value=${p};" class="h-10 rounded-xl border text-xs font-mono font-bold transition ${ui.topupPreset === p ? 'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950' : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900'}">${formatIDR(p)}</button>
+`).join('')}
+</div>
+</div>
+<div>
+<label class="block text-xs font-semibold text-zinc-500 mb-1.5">Nominal Top Up (Rp)</label>
+<input id="topup-amount" type="number" min="1000" required value="${ui.topupPreset}" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+</div>
+</div>
+<button type="submit" class="w-full h-11 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold hover:opacity-90 transition">
+Ajukan Verifikasi Pembayaran
+</button>
+</form>
+</div>
+</div>
+`;
+} else if (ui.userTab === 'transactions') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<h1 class="text-xl font-extrabold tracking-tight">Riwayat Transaksi</h1>
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+${myTrx.length === 0 ? `<div class="p-10 text-center text-sm text-zinc-500">Belum ada transaksi tercatat.</div>` : `
+<div class="overflow-x-auto">
+<table class="w-full text-sm text-left">
+<thead class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] uppercase text-zinc-500 bg-zinc-50 dark:bg-zinc-900/60">
+<tr>
+<th class="px-5 py-3">Keterangan</th>
+<th class="px-5 py-3">Tanggal</th>
+<th class="px-5 py-3 text-right">Nominal</th>
+<th class="px-5 py-3 text-right">Status</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${myTrx.map(t => `
+<tr>
+<td class="px-5 py-3.5">
+<div class="font-medium">${esc(t.note)}</div>
+<div class="text-[11px] font-mono text-zinc-400">${esc(t.id)}</div>
+</td>
+<td class="px-5 py-3.5 text-xs text-zinc-500 whitespace-nowrap">${formatDate(t.createdAt)}</td>
+<td class="px-5 py-3.5 text-right font-mono font-bold whitespace-nowrap">${t.amount >= 0 ? '+' : ''}${formatIDR(t.amount)}</td>
+<td class="px-5 py-3.5 text-right whitespace-nowrap">${statusBadge(t.status)}</td>
+</tr>
+`).join('')}
+</tbody>
+</table>
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.userTab === 'support') {
+const sup = db.settings.support || {};
+const channels = [
+{ title: 'Telegram Developer', desc: 'Hubungi akun Telegram resmi Developer', icon: 'send', url: sup.telegramDev },
+{ title: 'TikTok Developer', desc: 'Ikuti akun TikTok resmi Developer', icon: 'video', url: sup.tiktokDev },
+{ title: 'Channel WhatsApp', desc: 'Gabung channel WhatsApp info & stok terbaru', icon: 'message-circle', url: sup.waChannel },
+{ title: 'Channel Telegram', desc: 'Gabung channel Telegram pengumuman & promo', icon: 'radio', url: sup.tgChannel }
+];
+content = `
+<div class="space-y-5 animate-slide-up max-w-2xl">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Support &amp; Komunitas</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Hubungi Developer atau ikuti channel resmi untuk informasi terbaru.</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+${channels.map(c => `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col justify-between gap-4">
+<div class="flex items-start gap-3">
+<div class="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center shrink-0">
+<i data-lucide="${c.icon}" class="w-4 h-4"></i>
+</div>
+<div class="min-w-0">
+<div class="font-bold text-sm">${esc(c.title)}</div>
+<p class="text-xs text-zinc-500 mt-0.5">${esc(c.desc)}</p>
+</div>
+</div>
+${c.url ? `
+<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" class="w-full h-10 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-90">
+<span>Buka Tautan</span>
+<i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+</a>
+` : `
+<div class="w-full h-10 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs text-zinc-400 flex items-center justify-center">Belum diatur Developer</div>
+`}
+</div>
+`).join('')}
+</div>
+</div>
+`;
+} else if (ui.userTab === 'profile') {
+content = `
+<div class="space-y-5 animate-slide-up max-w-xl">
+<h1 class="text-xl font-extrabold tracking-tight">Profil Pengguna</h1>
+<div class="p-6 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-6">
+<div class="flex items-center gap-4">
+<img src="${esc(user.avatarUrl || db.settings.siteAvatarUrl)}" alt="Foto Profil" class="w-16 h-16 rounded-2xl object-cover border border-zinc-200 dark:border-zinc-800" />
+<div>
+<div class="font-bold text-base">${esc(user.displayName || user.username)}</div>
+<div class="text-xs font-mono text-zinc-500 mb-2">@${esc(user.username)}</div>
+<label class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-semibold cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">
+<i data-lucide="upload" class="w-3.5 h-3.5"></i>
+<span>Ganti Foto</span>
+<input type="file" accept="image/*" class="hidden" onchange="handleAvatarUpload(this)" />
+</label>
+</div>
+</div>
+<form onsubmit="updateProfile(event)" class="space-y-4">
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1.5">Nama Tampilan</label>
+<input id="prof-name" type="text" required value="${esc(user.displayName || user.username)}" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-950 dark:focus:ring-white" />
+</div>
+<div class="flex gap-2.5 pt-2">
+<button type="submit" class="flex-1 h-11 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Simpan Profil</button>
+<button type="button" onclick="handleLogout()" class="h-11 px-5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">Logout</button>
+</div>
+</form>
+</div>
+</div>
+`;
+}
+// Bottom-left pinned NOKOS widget on active order view (exact user requirement!)
+let pinnedBottomLeft = '';
+if (ui.userTab === 'orders' && myOrders.length > 0) {
+const activeOrder = myOrders.find(o => o.id === ui.activeOrderId) || myOrders[0];
+if (activeOrder && (!activeOrder.category || activeOrder.category === 'NOKOS')) {
+pinnedBottomLeft = `
+<div class="fixed bottom-4 left-3 lg:left-[17.5rem] z-30 max-w-[92vw] sm:max-w-xs bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 rounded-2xl shadow-2xl border border-zinc-800 dark:border-zinc-200 p-3.5 flex items-center gap-3">
+<div class="min-w-0">
+<div class="text-[10px] uppercase tracking-wider opacity-70 font-semibold">NOKOS • ${esc(activeOrder.serverName)}</div>
+<div class="font-mono font-extrabold text-sm tracking-tight truncate">${esc(activeOrder.phone)}</div>
+</div>
+<button onclick="copyText('${esc(activeOrder.phone)}', 'Nomor NOKOS')" class="h-9 px-3 rounded-xl bg-white text-zinc-950 dark:bg-zinc-950 dark:text-white text-xs font-bold flex items-center gap-1 shrink-0 hover:opacity-90">
+<i data-lucide="copy" class="w-3.5 h-3.5"></i>
+<span>Salin</span>
+</button>
+</div>
+`;
+}
+}
+return renderAppShell(user, navItems, ui.userTab, 'switchUserTab', content, pinnedBottomLeft);
+}
+// ==================== DEVELOPER DASHBOARD ====================
+function switchDevTab(tab) {
+ui.devTab = tab;
+ui.notifOpen = false;
+render();
+}
+function renderDeveloperDashboard(user) {
+const pendingTopups = db.transactions.filter(t => t.type === 'TOPUP' && t.status === 'MENUNGGU VERIFIKASI');
+const regularUsers = db.users.filter(u => u.role === 'user');
+const totalUserBalance = regularUsers.reduce((sum, u) => sum + (Number(u.balance) || 0), 0);
+const navItems = [
+{ key: 'overview', label: 'Ringkasan Dev', short: 'Home', icon: 'layout-dashboard' },
+{ key: 'servers', label: 'Server & NOKOS', short: 'NOKOS', icon: 'server' },
+{ key: 'catalog', label: 'Kelola APK & Prem', short: 'Produk', icon: 'shopping-bag' },
+{ key: 'topups', label: 'Transaksi & QRIS', short: 'Top Up', icon: 'badge-check', badge: pendingTopups.length || '' },
+{ key: 'orders', label: 'Semua Pesanan', short: 'Pesanan', icon: 'package' },
+{ key: 'users', label: 'Daftar User', short: 'User', icon: 'users' },
+...(isPrimaryUser(user) ? [{ key: 'settings', label: 'Pengaturan Web', short: 'Web', icon: 'settings' }] : [])
+];
+let content = '';
+if (ui.devTab === 'overview') {
+content = `
+<div class="space-y-6 animate-slide-up">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Dashboard Developer</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Kelola tampilan website, QRIS, server NOKOS, transaksi, dan saldo pengguna.</p>
+</div>
+<button onclick="devToggleSiteActive()" class="h-10 px-4 rounded-xl text-xs font-bold flex items-center gap-2 border transition ${db.settings.siteActive !== false ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white' : 'bg-red-600 text-white border-red-600'}">
+<i data-lucide="power" class="w-3.5 h-3.5"></i>
+<span>${db.settings.siteActive !== false ? 'Website: AKTIF' : 'Website: NONAKTIF'}</span>
+</button>
+</div>
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500">Total Server</div>
+<div class="text-2xl font-extrabold font-mono mt-1">${db.servers.length}</div>
+</div>
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500">Nomor Tersedia</div>
+<div class="text-2xl font-extrabold font-mono mt-1">${db.numbers.filter(n => n.available).length}</div>
+</div>
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500">Top Up Pending</div>
+<div class="text-2xl font-extrabold font-mono mt-1">${pendingTopups.length}</div>
+</div>
+<div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="text-xs text-zinc-500">Total Saldo User</div>
+<div class="text-lg sm:text-xl font-extrabold font-mono mt-1">${formatIDR(totalUserBalance)}</div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-bold text-sm">Verifikasi Top Up Menunggu</h2>
+<button onclick="switchDevTab('topups')" class="text-xs text-zinc-500 hover:underline">Kelola</button>
+</div>
+${pendingTopups.length === 0 ? `<p class="text-xs text-zinc-500 py-4">Tidak ada pengajuan Top Up menunggu.</p>` : `
+<div class="space-y-2.5">
+${pendingTopups.slice(0, 4).map(t => `
+<div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+<div>
+<div class="text-xs font-bold">@${esc(t.username)}</div>
+<div class="text-sm font-mono font-extrabold">${formatIDR(t.amount)}</div>
+</div>
+<div class="flex gap-1.5">
+<button onclick="devVerifyTopup('${t.id}', true)" class="h-8 px-3 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Setujui</button>
+<button onclick="devVerifyTopup('${t.id}', false)" class="h-8 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 text-xs font-semibold">Tolak</button>
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-bold text-sm">Akses Cepat Branding</h2>
+<button onclick="switchDevTab('settings')" class="text-xs text-zinc-500 hover:underline">Pengaturan</button>
+</div>
+<div class="grid grid-cols-3 gap-3 text-center">
+<div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+<img src="${esc(db.settings.logoUrl)}" class="w-12 h-12 rounded-lg object-cover mx-auto mb-1.5" />
+<div class="text-[11px] font-medium">Logo</div>
+</div>
+<div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+<img src="${esc(db.settings.siteAvatarUrl)}" class="w-12 h-12 rounded-full object-cover mx-auto mb-1.5" />
+<div class="text-[11px] font-medium">Profil Web</div>
+</div>
+<div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+<img src="${esc(db.settings.qrisUrl)}" class="w-12 h-12 rounded-lg object-contain bg-white mx-auto mb-1.5" />
+<div class="text-[11px] font-medium">QRIS</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+`;
+} else if (ui.devTab === 'servers') {
+content = `
+<div class="space-y-6 animate-slide-up">
+<h1 class="text-xl font-extrabold tracking-tight">Manajemen Server &amp; NOKOS</h1>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+<!-- Add Server -->
+<form onsubmit="devAddServer(event)" class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-3">
+<h2 class="font-bold text-sm">Tambah Server Baru</h2>
+<div class="grid grid-cols-2 gap-2.5">
+<input id="srv-name" type="text" required placeholder="Nama (mis: SERVER 3)" class="h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs" />
+<input id="srv-price" type="number" min="0" required placeholder="Harga dasar (Rp)" class="h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs" />
+</div>
+<input id="srv-desc" type="text" placeholder="Deskripsi singkat" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs" />
+<button type="submit" class="w-full h-10 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Tambah Server</button>
+</form>
+<!-- Add Number -->
+<form onsubmit="devAddNumber(event)" class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-3">
+<h2 class="font-bold text-sm">Tambah Nomor NOKOS</h2>
+<div class="grid grid-cols-2 gap-2.5">
+<select id="num-server" class="h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs">
+${db.servers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+</select>
+<input id="num-code" type="text" required placeholder="Kode Layanan (2345)" class="h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+</div>
+<div>
+<input id="num-price" type="number" min="0" required placeholder="Harga per nomor (Rp)" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs" />
+</div>
+<div>
+<textarea id="num-phone" rows="3" required placeholder="Masukkan 1 atau banyak nomor (1 baris = 1 nomor)&#10;+6281234560001&#10;+6281234560002&#10;+6281234560003" class="w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono"></textarea>
+<p class="text-[10px] text-zinc-500 mt-1">Misal isi 5 nomor sekaligus, sistem otomatis menampilkan <strong>Stok 5</strong> pada kode layanan tersebut.</p>
+</div>
+<button type="submit" class="w-full h-10 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Tambah Nomor &amp; Hitung Stok</button>
+</form>
+</div>
+<!-- Servers & Numbers List -->
+<div class="space-y-4">
+${db.servers.map(s => {
+const nums = db.numbers.filter(n => n.serverId === s.id);
+return `
+<div class="rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+<div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3 bg-zinc-50/70 dark:bg-zinc-900/50">
+<div>
+<span class="font-extrabold text-sm">${esc(s.name)}</span>
+<span class="text-xs font-mono font-semibold ml-2 px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800">Stok ${nums.filter(x => x.available).length} / ${nums.length}</span>
+</div>
+<div class="flex items-center gap-2">
+<input id="srv-edit-price-${s.id}" type="number" value="${s.basePrice}" class="w-24 h-8 px-2.5 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+<button onclick="devUpdateServerPrice('${s.id}')" class="h-8 px-3 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Simpan Harga</button>
+${isPrimaryUser(user) ? `<button onclick="devDeleteServer('${s.id}')" class="h-8 px-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-950/30"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+</div>
+</div>
+${nums.length === 0 ? `<div class="p-5 text-xs text-zinc-500">Belum ada nomor di server ini.</div>` : `
+<div class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${nums.map(n => `
+<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="font-mono font-bold text-sm">${esc(n.code)}</span>
+<span class="font-mono text-xs text-zinc-500">${esc(n.phone)}</span>
+${statusBadge(n.available ? 'TERSEDIA' : 'HABIS')}
+</div>
+<div class="flex items-center gap-2">
+<input id="num-price-${n.id}" type="number" value="${n.price}" class="w-24 h-8 px-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+<button onclick="devUpdateNumberPrice('${n.id}')" class="h-8 px-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">Set</button>
+<button onclick="devToggleNumber('${n.id}')" class="h-8 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">${n.available ? 'Tandai Habis' : 'Tersedia'}</button>
+${isPrimaryUser(user) ? `<button onclick="devDeleteNumber('${n.id}')" class="h-8 px-2.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"><i data-lucide="x" class="w-4 h-4"></i></button>` : ''}
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+`;
+}).join('')}
+</div>
+</div>
+`;
+} else if (ui.devTab === 'catalog') {
+content = `
+<div class="space-y-6 animate-slide-up">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Kelola Aplikasi (APK) &amp; Premium</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Tambah atau edit nama, foto, harga, dan link aplikasi. Link otomatis terbuka setelah user membeli.</p>
+</div>
+<div class="flex gap-2">
+<button onclick="devOpenAppModal()" class="h-10 px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold">+ Tambah Aplikasi</button>
+<button onclick="devOpenPremModal()" class="h-10 px-4 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-bold">+ Tambah Premium</button>
+</div>
+</div>
+<div class="space-y-3">
+<h2 class="font-bold text-sm">Daftar Aplikasi Dijual (Link Otomatis)</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+${db.storeApps.length === 0 ? `<div class="p-6 text-xs text-zinc-500 rounded-2xl border border-zinc-200 dark:border-zinc-800">Belum ada aplikasi.</div>` : db.storeApps.map(a => `
+<div class="p-4 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex items-center gap-3.5">
+<img src="${esc(a.imageUrl)}" class="w-16 h-16 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0" />
+<div class="min-w-0 flex-1">
+<div class="font-bold text-sm truncate">${esc(a.name)}</div>
+<div class="font-mono text-xs font-bold">${formatIDR(a.price)}</div>
+<div class="text-[10px] font-mono text-zinc-500 truncate mt-0.5">${esc(a.downloadUrl)}</div>
+</div>
+<div class="flex flex-col gap-1.5 shrink-0">
+<button onclick="devOpenAppModal('${a.id}')" class="h-8 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">Edit</button>
+${isPrimaryUser(user) ? `<button onclick="devDeleteStoreApp('${a.id}')" class="h-8 px-3 rounded-lg text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-950/30">Hapus</button>` : ''}
+</div>
+</div>
+`).join('')}
+</div>
+</div>
+<div class="space-y-3">
+<h2 class="font-bold text-sm">Daftar Aplikasi Premium</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+${db.premiumApps.map(p => `
+<div class="p-4 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex items-center gap-3.5">
+<img src="${esc(p.imageUrl)}" class="w-12 h-12 rounded-xl object-cover border border-zinc-200 dark:border-zinc-800 shrink-0" />
+<div class="min-w-0 flex-1">
+<div class="font-bold text-sm truncate">${esc(p.name)}</div>
+<div class="text-xs text-zinc-500">${esc(p.duration)} • <span class="font-mono font-bold text-zinc-900 dark:text-white">${formatIDR(p.price)}</span></div>
+</div>
+<div class="flex gap-1.5 shrink-0">
+<button onclick="devOpenPremModal('${p.id}')" class="h-8 px-3 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">Edit</button>
+${isPrimaryUser(user) ? `<button onclick="devDeletePremApp('${p.id}')" class="h-8 px-2.5 rounded-lg text-red-600 dark:text-red-400 text-xs font-semibold">Hapus</button>` : ''}
+</div>
+</div>
+`).join('')}
+</div>
+</div>
+</div>
+`;
+} else if (ui.devTab === 'topups') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<h1 class="text-xl font-extrabold tracking-tight">Seluruh Transaksi &amp; Verifikasi Top Up</h1>
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+${db.transactions.length === 0 ? `<div class="p-10 text-center text-sm text-zinc-500">Belum ada transaksi.</div>` : `
+<div class="overflow-x-auto">
+<table class="w-full text-sm text-left">
+<thead class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] uppercase text-zinc-500 bg-zinc-50 dark:bg-zinc-900/60">
+<tr>
+<th class="px-4 py-3">User</th>
+<th class="px-4 py-3">Keterangan</th>
+<th class="px-4 py-3 text-right">Nominal</th>
+<th class="px-4 py-3 text-right">Status / Aksi</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${db.transactions.map(t => `
+<tr>
+<td class="px-4 py-3 font-mono font-semibold text-xs">@${esc(t.username)}</td>
+<td class="px-4 py-3">
+<div class="text-xs font-medium">${esc(t.note)}</div>
+<div class="text-[10px] text-zinc-400">${formatDate(t.createdAt)}</div>
+</td>
+<td class="px-4 py-3 text-right font-mono font-bold text-xs whitespace-nowrap">${t.amount >= 0 ? '+' : ''}${formatIDR(t.amount)}</td>
+<td class="px-4 py-3 text-right whitespace-nowrap">
+${t.type === 'TOPUP' && t.status === 'MENUNGGU VERIFIKASI' ? `
+<div class="inline-flex gap-1.5">
+<button onclick="devVerifyTopup('${t.id}', true)" class="h-7 px-2.5 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-[11px] font-semibold">Setujui</button>
+<button onclick="devVerifyTopup('${t.id}', false)" class="h-7 px-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 text-[11px] font-semibold">Tolak</button>
+</div>
+` : statusBadge(t.status)}
+</td>
+</tr>
+`).join('')}
+</tbody>
+</table>
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.devTab === 'orders') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<h1 class="text-xl font-extrabold tracking-tight">Seluruh Pesanan NOKOS</h1>
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+${db.orders.length === 0 ? `<div class="p-10 text-center text-sm text-zinc-500">Belum ada pesanan.</div>` : `
+<div class="overflow-x-auto">
+<table class="w-full text-sm text-left">
+<thead class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] uppercase text-zinc-500 bg-zinc-50 dark:bg-zinc-900/60">
+<tr>
+<th class="px-4 py-3">User</th>
+<th class="px-4 py-3">Server / Kode</th>
+<th class="px-4 py-3">Nomor / Email / ID</th>
+<th class="px-4 py-3">OTP</th>
+<th class="px-4 py-3 text-right">Status</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${db.orders.map(o => `
+<tr>
+<td class="px-4 py-3 text-xs font-mono font-semibold">@${esc(o.username)}</td>
+<td class="px-4 py-3 text-xs">${esc(o.serverName)} • <span class="font-mono font-bold">${esc(o.serviceCode)}</span></td>
+<td class="px-4 py-3 text-xs font-mono">
+<div class="space-y-0.5">
+<div class="flex items-center gap-1.5">
+<span>${esc(o.buyerEmail || o.buyerUsernameEmail || o.phone)}</span>
+${(o.buyerEmail || o.buyerUsernameEmail) ? `<button onclick="copyText('${esc(o.buyerEmail || o.buyerUsernameEmail)}', 'Akun')" class="px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 text-[10px] hover:bg-zinc-100 dark:hover:bg-zinc-800">Salin</button>` : ''}
+</div>
+${o.buyerPassword ? `<div class="text-[10px] text-zinc-500">Pass: <span class="font-bold text-zinc-800 dark:text-zinc-200">${esc(o.buyerPassword)}</span> <button onclick="copyText('${esc(o.buyerPassword)}', 'Password')" class="underline ml-1">Salin</button></div>` : ''}
+${o.buyerRole ? `<div class="text-[10px] text-zinc-500">Role: <span class="font-bold text-zinc-800 dark:text-zinc-200">${esc(o.buyerRole)}</span></div>` : ''}
+</div>
+</td>
+<td class="px-4 py-3 text-xs font-mono font-bold">${o.otpCode ? esc(o.otpCode) : '-'}</td>
+<td class="px-4 py-3 text-right">
+<div class="flex flex-col items-end gap-1.5">
+${statusBadge(o.status)}
+<div class="flex items-center gap-1.5">
+<label class="cursor-pointer px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 text-[10px] font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1">
+<i data-lucide="image-plus" class="w-3 h-3"></i>
+<span>${o.receiptImageUrl ? 'Ganti Foto' : 'Kirim Foto'}</span>
+<input type="file" accept="image/*" class="hidden" onchange="devSendReceiptPhoto('${o.id}', this)" />
+</label>
+${o.receiptImageUrl ? `<button onclick="openImagePreviewModal('Foto Transaksi @${esc(o.username)}', '${esc(o.receiptImageUrl)}')" class="px-2 py-1 rounded-lg bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-[10px] font-semibold">Lihat</button>` : ''}
+</div>
+</div>
+</td>
+</tr>
+`).join('')}
+</tbody>
+</table>
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.devTab === 'users') {
+const staffUsers = db.users.filter(u => u.role === 'owner' || u.role === 'developer');
+content = `
+<div class="space-y-5 animate-slide-up">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<h1 class="text-xl font-extrabold tracking-tight">Daftar User &amp; Administrasi Saldo</h1>
+${isPrimaryUser(user) ? `<button onclick="devOpenAddStaffModal()" class="h-10 px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-bold">+ Tambah Akun Owner/Dev</button>` : ''}
+</div>
+${isPrimaryUser(user) ? `
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+<div class="px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 text-xs font-bold uppercase tracking-wider text-zinc-500">Akun Staff (Owner &amp; Developer)</div>
+<div class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${staffUsers.map(st => `
+<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+<div>
+<div class="text-sm font-bold flex items-center gap-2">
+<span>${esc(st.displayName || st.username)}</span>
+${statusBadge(st.role === 'developer' ? (st.isPrimary ? 'DEV UTAMA' : 'DEV TAMBAHAN') : (st.isPrimary ? 'OWNER UTAMA' : 'OWNER TAMBAHAN'))}
+</div>
+<div class="text-xs font-mono text-zinc-500">@${esc(st.username)}</div>
+</div>
+${!st.isPrimary ? `<button onclick="devDeleteStaff('${st.id}')" class="h-8 px-3 rounded-lg text-red-600 dark:text-red-400 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">Hapus</button>` : `<span class="text-[11px] text-zinc-400">Akses Penuh</span>`}
+</div>
+`).join('')}
+</div>
+</div>
+` : ''}
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+${regularUsers.length === 0 ? `<div class="p-10 text-center text-sm text-zinc-500">Belum ada user terdaftar.</div>` : `
+<div class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${regularUsers.map(u => `
+<div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img src="${esc(u.avatarUrl || db.settings.siteAvatarUrl)}" class="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-800" />
+<div class="min-w-0">
+<div class="text-sm font-bold flex items-center gap-2">${esc(u.displayName || u.username)} ${statusBadge(u.blocked ? 'DIBLOKIR' : 'AKTIF')}</div>
+<div class="text-xs font-mono text-zinc-500">@${esc(u.username)} • Saldo: <strong class="text-zinc-900 dark:text-white">${formatIDR(u.balance)}</strong></div>
+</div>
+</div>
+<div class="flex gap-2">
+<button onclick="devOpenAdjustBalance('${u.id}')" class="h-9 px-3.5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Atur Saldo</button>
+<button onclick="devOpenUserPasswordModal('${u.id}')" class="h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">Sandi</button>
+<button onclick="toggleBlockUser('${u.id}')" class="h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">${u.blocked ? 'Buka Blokir' : 'Blokir'}</button>
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.devTab === 'settings') {
+content = `
+<div class="space-y-6 animate-slide-up max-w-3xl">
+<h1 class="text-xl font-extrabold tracking-tight">Pengaturan Website &amp; Aset</h1>
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-4">
+<div>
+<div class="font-bold text-sm flex items-center gap-2">
+<span>Status Operasional Website</span>
+${statusBadge(db.settings.siteActive !== false ? 'AKTIF' : 'NONAKTIF')}
+</div>
+<p class="text-xs text-zinc-500 mt-0.5">Jika dinonaktifkan, pengguna biasa tidak dapat masuk atau bertransaksi (halaman Maintenance).</p>
+</div>
+<button type="button" onclick="devToggleSiteActive()" class="h-10 px-5 rounded-xl text-xs font-bold flex items-center gap-2 transition ${db.settings.siteActive !== false ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950'}">
+<i data-lucide="power" class="w-3.5 h-3.5"></i>
+<span>${db.settings.siteActive !== false ? 'Nonaktifkan Website' : 'Aktifkan Website'}</span>
+</button>
+</div>
+<form onsubmit="devSaveSettings(event)" class="p-6 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-4">
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1.5">Nama Website</label>
+<input id="dev-site-name" type="text" required value="${esc(db.settings.siteName)}" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm font-semibold" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1.5">Tagline</label>
+<input id="dev-site-tagline" type="text" value="${esc(db.settings.tagline || '')}" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1.5">Pesan Saat Website Nonaktif (Maintenance)</label>
+<input id="dev-maintenance-msg" type="text" value="${esc(db.settings.maintenanceMessage || '')}" class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1.5">Teks Iklan Berjalan (kosongkan untuk menyembunyikan)</label>
+<input id="dev-marquee-text" type="text" value="${esc(db.settings.marqueeText || '')}" placeholder="Promo hari ini..." class="w-full h-11 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm" />
+</div>
+<button type="submit" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Simpan Identitas</button>
+</form>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+${[
+{ key: 'logoUrl', title: 'Logo Website', round: 'rounded-xl' },
+{ key: 'siteAvatarUrl', title: 'Foto Profil Web', round: 'rounded-full' },
+{ key: 'qrisUrl', title: 'Gambar QRIS', round: 'rounded-xl bg-white' }
+].map(a => `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col items-center gap-3 text-center">
+<div class="text-sm font-bold">${a.title}</div>
+<img src="${esc(db.settings[a.key])}" class="w-24 h-24 object-contain border border-zinc-200 dark:border-zinc-800 ${a.round}" />
+<div class="flex gap-2 w-full">
+<label class="flex-1 h-9 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold flex items-center justify-center cursor-pointer">
+Upload File
+<input type="file" accept="image/*" class="hidden" onchange="devUploadAsset('${a.key}', this)" />
+</label>
+<button type="button" onclick="devResetAsset('${a.key}')" class="h-9 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-medium">Reset</button>
+</div>
+</div>
+`).join('')}
+</div>
+<form onsubmit="devSaveQrisUrl(event)" class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-3">
+<div>
+<div class="text-sm font-bold">Alternatif: Tempel URL Gambar QRIS</div>
+<p class="text-[11px] text-zinc-500 mt-0.5">Gunakan jika upload file dari galeri HP gagal atau ingin memakai tautan gambar online.</p>
+</div>
+<div class="flex flex-col sm:flex-row gap-2">
+<input id="dev-qris-url-input" type="url" required placeholder="https://contoh.com/qris.png" class="flex-1 h-10 px-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs" />
+<button type="submit" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold shrink-0">Simpan URL QRIS</button>
+</div>
+</form>
+<form onsubmit="devSaveSupportLinks(event)" class="p-6 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-4">
+<div>
+<h2 class="text-sm font-bold">Pengaturan Link Support Developer</h2>
+<p class="text-[11px] text-zinc-500 mt-0.5">Tampil pada menu <strong>Support</strong> untuk seluruh pengguna.</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1">Link Telegram Developer</label>
+<input id="sup-tg-dev" type="url" value="${esc(db.settings.support?.telegramDev || '')}" placeholder="https://t.me/username" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1">Link TikTok Developer</label>
+<input id="sup-tt-dev" type="url" value="${esc(db.settings.support?.tiktokDev || '')}" placeholder="https://tiktok.com/@username" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1">Link Channel WhatsApp</label>
+<input id="sup-wa-ch" type="url" value="${esc(db.settings.support?.waChannel || '')}" placeholder="https://whatsapp.com/channel/..." class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+</div>
+<div>
+<label class="block text-xs font-medium text-zinc-500 mb-1">Link Channel Telegram</label>
+<input id="sup-tg-ch" type="url" value="${esc(db.settings.support?.tgChannel || '')}" placeholder="https://t.me/namachannel" class="w-full h-10 px-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-mono" />
+</div>
+</div>
+<button type="submit" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold">Simpan Link Support</button>
+</form>
+</div>
+`;
+}
+return renderAppShell(user, navItems, ui.devTab, 'switchDevTab', content);
+}
+// ==================== OWNER DASHBOARD ====================
+function switchOwnerTab(tab) {
+ui.ownerTab = tab;
+ui.notifOpen = false;
+render();
+}
+function renderOwnerDashboard(user) {
+const pendingOrders = db.orders.filter(o => o.status === 'MENUNGGU OTP' || o.status === 'TERKONFIRMASI');
+const regularUsers = db.users.filter(u => u.role === 'user');
+const navItems = [
+{ key: 'orders', label: 'Pesanan & OTP', short: 'Pesanan', icon: 'key-round', badge: pendingOrders.length || '' },
+{ key: 'users', label: 'Manajemen User', short: 'User', icon: 'users' },
+...(isPrimaryUser(user) ? [{ key: 'logs', label: 'Riwayat Aktivitas', short: 'Log', icon: 'history' }] : [])
+];
+let content = '';
+if (ui.ownerTab === 'orders') {
+const filters = ['ALL', 'MENUNGGU OTP', 'TERKONFIRMASI', 'OTP DITERIMA', 'SELESAI', 'DIBATALKAN'];
+const filtered = ui.orderFilter === 'ALL' ? db.orders : db.orders.filter(o => o.status === ui.orderFilter);
+content = `
+<div class="space-y-5 animate-slide-up">
+<div>
+<h1 class="text-xl font-extrabold tracking-tight">Dashboard Owner — Pesanan &amp; OTP</h1>
+<p class="text-xs text-zinc-500 mt-0.5">Konfirmasi pesanan dan kirimkan hanya kode OTP sah untuk pesanan yang valid.</p>
+</div>
+<div class="flex gap-2 overflow-x-auto pb-1 scrollbar-thin">
+${filters.map(f => `
+<button onclick="ui.orderFilter='${f}'; render();" class="shrink-0 h-9 px-3.5 rounded-xl text-xs font-semibold border transition ${ui.orderFilter === f ? 'bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white' : 'bg-white dark:bg-graphite border-zinc-200 dark:border-zinc-800 text-zinc-500'}">${f === 'ALL' ? 'Semua' : f}</button>
+`).join('')}
+</div>
+<div class="space-y-3">
+${filtered.length === 0 ? `<div class="p-10 text-center rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-500">Tidak ada pesanan pada filter ini.</div>` : filtered.map(o => `
+<div class="p-5 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div class="space-y-1">
+<div class="flex flex-wrap items-center gap-2">
+<span class="font-bold text-sm">@${esc(o.username)}</span>
+<span class="text-xs text-zinc-500">• ${esc(o.serverName)} • <span class="font-mono font-semibold">${esc(o.serviceCode)}</span></span>
+${statusBadge(o.status)}
+</div>
+<div class="text-xs font-mono text-zinc-500">Nomor: <strong class="text-zinc-900 dark:text-zinc-200">${esc(o.phone)}</strong> • ${formatIDR(o.price)} • ${formatDate(o.createdAt)}</div>
+${o.otpCode ? `<div class="text-xs font-mono">OTP Terkirim: <strong class="px-2 py-0.5 rounded bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">${esc(o.otpCode)}</strong></div>` : ''}
+</div>
+<div class="flex flex-wrap items-center gap-2 shrink-0">
+${o.status === 'MENUNGGU OTP' ? `<button onclick="ownerUpdateOrderStatus('${o.id}', 'TERKONFIRMASI')" class="h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-900">Konfirmasi</button>` : ''}
+<button onclick="ownerOpenSendOtp('${o.id}')" class="h-9 px-4 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-xs font-semibold flex items-center gap-1.5">
+<i data-lucide="send" class="w-3.5 h-3.5"></i>
+<span>${o.otpCode ? 'Perbarui OTP' : 'Kirim OTP'}</span>
+</button>
+<select onchange="ownerUpdateOrderStatus('${o.id}', this.value)" class="h-9 px-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium">
+${['MENUNGGU OTP', 'TERKONFIRMASI', 'OTP DITERIMA', 'SELESAI', 'DIBATALKAN'].map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+</select>
+</div>
+</div>
+`).join('')}
+</div>
+</div>
+`;
+} else if (ui.ownerTab === 'users') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<h1 class="text-xl font-extrabold tracking-tight">Manajemen Pengguna</h1>
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden">
+${regularUsers.length === 0 ? `<div class="p-10 text-center text-sm text-zinc-500">Belum ada pengguna terdaftar.</div>` : `
+<div class="divide-y divide-zinc-100 dark:divide-zinc-900">
+${regularUsers.map(u => `
+<div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<img src="${esc(u.avatarUrl || db.settings.siteAvatarUrl)}" class="w-10 h-10 rounded-full object-cover border border-zinc-200 dark:border-zinc-800" />
+<div>
+<div class="text-sm font-bold flex items-center gap-2">${esc(u.displayName || u.username)} ${statusBadge(u.blocked ? 'DIBLOKIR' : 'AKTIF')}</div>
+<div class="text-xs font-mono text-zinc-500">@${esc(u.username)} • Saldo: ${formatIDR(u.balance)}</div>
+</div>
+</div>
+<div class="flex gap-2">
+<button onclick="toggleBlockUser('${u.id}')" class="h-9 px-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold">${u.blocked ? 'Buka Blokir' : 'Blokir'}</button>
+${isPrimaryUser(user) ? `<button onclick="ownerDeleteUser('${u.id}')" class="h-9 px-3.5 rounded-xl bg-red-600 text-white text-xs font-semibold">Hapus Akun</button>` : ''}
+</div>
+</div>
+`).join('')}
+</div>
+`}
+</div>
+</div>
+`;
+} else if (ui.ownerTab === 'logs') {
+content = `
+<div class="space-y-5 animate-slide-up">
+<h1 class="text-xl font-extrabold tracking-tight">Riwayat Aktivitas Sistem</h1>
+<div class="bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-100 dark:divide-zinc-900">
+${db.activityLogs.length === 0 ? `<div class="p-8 text-center text-sm text-zinc-500">Belum ada aktivitas.</div>` : db.activityLogs.slice(0, 80).map(l => `
+<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+<div>
+<span class="font-mono font-bold mr-2">${esc(l.actor)}</span>
+<span class="text-zinc-600 dark:text-zinc-300">${esc(l.action)}</span>
+</div>
+<span class="text-[11px] text-zinc-400 shrink-0">${formatDate(l.createdAt)}</span>
+</div>
+`).join('')}
+</div>
+</div>
+`;
+}
+return renderAppShell(user, navItems, ui.ownerTab, 'switchOwnerTab', content);
+}
+// Main Render Loop
+function render() {
+const app = document.getElementById('app');
+if (!app) return;
+document.title = `${db.settings.siteName} — Platform NOKOS & OTP`;
+const user = getCurrentUser();
+let html = '';
+if (ui.route === 'dev-login') {
+html = renderDevLoginView();
+} else if (ui.route === 'developer' && user && user.role === 'developer') {
+html = renderDeveloperDashboard(user);
+} else if (ui.route === 'owner' && user && user.role === 'owner') {
+html = renderOwnerDashboard(user);
+} else if (ui.route === 'user' && user && user.role === 'user') {
+if (db.settings.siteActive === false) {
+html = `
+<div class="min-h-screen flex items-center justify-center p-6 bg-zinc-50 dark:bg-obsidian text-center">
+<div class="max-w-md w-full p-8 rounded-2xl bg-white dark:bg-graphite border border-zinc-200 dark:border-zinc-800 space-y-4">
+<div class="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto">
+<i data-lucide="power-off" class="w-6 h-6"></i>
+</div>
+<h1 class="text-xl font-extrabold">${esc(db.settings.siteName)} Nonaktif</h1>
+<p class="text-sm text-zinc-500 dark:text-zinc-400">${esc(db.settings.maintenanceMessage || 'Website sedang dalam pemeliharaan sementara.')}</p>
+<button onclick="handleLogout()" class="h-10 px-5 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 text-sm font-semibold">Keluar</button>
+</div>
+</div>
+`;
+} else {
+html = renderUserDashboard(user);
+}
+} else {
+html = renderAuthView();
+}
+app.innerHTML = html;
+if (window.lucide) lucide.createIcons();
+}
+window.addEventListener('hashchange', () => {
+syncRouteFromAuth();
+render();
+});
+// Boot
+initTheme();
+syncRouteFromAuth();
+render();
+pullDBFromSupabase(true);
+setInterval(() => pullDBFromSupabase(false), 4000);
+</script>
+</body>
+</html>
